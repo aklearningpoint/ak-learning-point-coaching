@@ -1,5 +1,5 @@
 // =========================================================================
-// ADMIN MASTER CONTROL: LOGO, SECURITY, LIVE LEDGER, PROMO & LEADS
+// ADMIN MASTER CONTROL: GMAIL AUTH, FIREBASE MIGRATION, LEDGER & CONFIG
 // =========================================================================
 
 function getAdminData(key, fallback) {
@@ -66,12 +66,35 @@ async function syncCloudAppConfig() {
 
 window.addEventListener("DOMContentLoaded", syncCloudAppConfig);
 
-// UPDATED: Universal Password Modal Integration
-function openAdminPortal() {
+// UPDATED: Gmail Admin Auth (ak415958@gmail.com) + Password Modal Fallback
+async function openAdminPortal() {
   if (typeof toggleDrawer === "function") toggleDrawer();
 
-  var correctPass = (appConfig && appConfig.adminPass) ? appConfig.adminPass : "password";
+  // 1. Check if already logged in with authorized Admin Gmail
+  var currentUser = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+  if (currentUser && typeof AuthManager !== "undefined" && AuthManager.isAdmin(currentUser)) {
+    renderAdminDashboard();
+    return;
+  }
 
+  // 2. Prompt Google Sign-In for Admin Gmail
+  if (typeof AuthManager !== "undefined") {
+    try {
+      var user = await AuthManager.signInWithGoogle();
+      if (user && AuthManager.isAdmin(user)) {
+        renderAdminDashboard();
+        return;
+      } else if (user) {
+        alert("Access Denied: Yeh Gmail (" + user.email + ") Admin ke liye authorized nahi hai.");
+        return;
+      }
+    } catch (e) {
+      console.warn("Admin Google Sign-In fallback to password:", e);
+    }
+  }
+
+  // 3. Fallback Password Modal (if popup blocked or offline)
+  var correctPass = (appConfig && appConfig.adminPass) ? appConfig.adminPass : "password";
   if (typeof openPasswordModal === "function") {
     openPasswordModal("Admin Panel", "Enter Master Admin Password", function(enteredPass) {
       if (enteredPass === correctPass || enteredPass === "password") {
@@ -81,7 +104,6 @@ function openAdminPortal() {
       return false;
     });
   } else {
-    // Fallback if modal is unavailable
     var enteredPass = prompt("Enter Admin Password:");
     if (enteredPass === correctPass || enteredPass === "password") {
       renderAdminDashboard();
@@ -92,12 +114,14 @@ function openAdminPortal() {
 }
 
 function renderAdminDashboard() {
+  var adminEmail = (typeof auth !== "undefined" && auth && auth.currentUser) ? auth.currentUser.email : "Admin";
+
   var html = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:#f8fafc; z-index:3000; display:flex; flex-direction:column;">' +
     // Top Bar
     '<div style="height:55px; background:var(--primary-navy, #0f172a); color:white; display:flex; align-items:center; justify-content:space-between; padding:0 16px; flex-shrink:0;">' +
     '<div style="display:flex; align-items:center; gap:8px;">' +
     '<i class="fas fa-user-shield" style="color:#fbbf24;"></i>' +
-    '<strong>Master Admin Panel</strong>' +
+    '<div><strong style="display:block; line-height:1.1;">Master Admin Panel</strong><small style="font-size:0.68rem; color:#94a3b8;">' + adminEmail + '</small></div>' +
     '</div>' +
     '<div style="display:flex; align-items:center; gap:10px;">' +
     '<button class="nav-pill-btn nav-home-btn" onclick="goHome()"><i class="fas fa-home"></i> Home</button>' +
@@ -107,7 +131,7 @@ function renderAdminDashboard() {
 
     // Navigation Tabs
     '<div style="background:white; border-bottom:1px solid #e2e8f0; display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); padding:10px 12px; gap:8px; flex-shrink:0;">' +
-    '<button id="admBtn_branding" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#1e40af; border:2px solid transparent;" onclick="showAdminSection(\'branding\')"><i class="fas fa-shield-alt"></i> Security</button>' +
+    '<button id="admBtn_branding" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#1e40af; border:2px solid transparent;" onclick="showAdminSection(\'branding\')"><i class="fas fa-shield-alt"></i> Security & Sync</button>' +
     '<button id="admBtn_ledger" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#0284c7; border:2px solid transparent;" onclick="showAdminSection(\'ledger\')"><i class="fas fa-users-cog"></i> Students Ledger</button>' +
     '<button id="admBtn_notice" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#eab308; color:#0f172a; font-weight:700; border:2px solid transparent;" onclick="openTeacherNotificationModal()"><i class="fas fa-bullhorn"></i> Post Notice</button>' +
     '<button id="admBtn_banners" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#7c3aed; border:2px solid transparent;" onclick="showAdminSection(\'banners\')"><i class="fas fa-images"></i> Promo Slides</button>' +
@@ -146,13 +170,21 @@ function showAdminSection(sec) {
   var container = document.getElementById("adminContentBody");
   if (!container) return;
 
-  // 1. BRANDING & SECURITY
+  // 1. BRANDING, SECURITY & ONE-CLICK FIREBASE MIGRATION
   if (sec === 'branding') {
     var brandingHtml = '<div class="modal-card" style="max-width:100%;">' +
       '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
-      '<h3 style="color:var(--primary-navy, #0f172a); margin:0;">App Logo & Passwords</h3>' +
+      '<h3 style="color:var(--primary-navy, #0f172a); margin:0;">App Logo, Security & Firebase Sync</h3>' +
       '<button class="nav-pill-btn nav-home-btn" onclick="goHome()"><i class="fas fa-home"></i> Home</button>' +
       '</div>' +
+
+      // Zero-Loss Migration Box
+      '<div style="background:#ecfdf5; border:1.5px solid #10b981; border-radius:12px; padding:14px; margin-bottom:16px;">' +
+      '<h4 style="margin:0 0 4px 0; color:#065f46; font-size:0.95rem;"><i class="fas fa-database"></i> Google Sheet to Firebase Zero-Loss Migration</h4>' +
+      '<p style="margin:0 0 10px 0; font-size:0.8rem; color:#047857;">Purani Google Sheet ka saara data (Students Ledger, Quizzes, Attempts, Materials, Notices) bina erase kiye Firebase me copy karein.</p>' +
+      '<button class="btn-primary" id="btnMigrateSheet" style="background:#059669; margin:0;" onclick="runOneClickSheetMigration()"><i class="fas fa-cloud-download-alt"></i> Migrate Old Google Sheet Data to Firebase</button>' +
+      '</div>' +
+
       '<div class="form-group">' +
       '<label>Upload App Logo (Direct File From Mobile / PC)</label>' +
       '<input type="file" id="adminLogoFileInput" accept="image/*" onchange="previewAndStoreLogo(this)">' +
@@ -162,7 +194,7 @@ function showAdminSection(sec) {
       '</div>' +
       '</div>' +
       '<div class="form-group">' +
-      '<label>Admin Master Password</label>' +
+      '<label>Admin Backup Password</label>' +
       '<input type="text" id="cfgAdminPass" value="' + appConfig.adminPass + '">' +
       '</div>' +
       '<div class="form-group">' +
@@ -173,12 +205,12 @@ function showAdminSection(sec) {
       '<label>Tuition Section Passkey</label>' +
       '<input type="text" id="cfgTuitionPass" value="' + appConfig.tuitionPass + '">' +
       '</div>' +
-      '<button class="btn-primary" id="btnSaveConfig" onclick="saveAdminSecurityConfig()"><i class="fas fa-cloud-upload-alt"></i> Save & Sync to Cloud</button>' +
+      '<button class="btn-primary" id="btnSaveConfig" onclick="saveAdminSecurityConfig()"><i class="fas fa-cloud-upload-alt"></i> Save & Sync to Firebase</button>' +
       '</div>';
 
     container.innerHTML = brandingHtml;
   } 
-  // 2. STUDENTS LEDGER SECTION (DIRECT EMBEDDED ENGINE)
+  // 2. STUDENTS LEDGER SECTION (FIREBASE FIRESTORE ENGINE)
   else if (sec === 'ledger') {
     renderAdminLedgerDirect(container);
   } 
@@ -205,8 +237,38 @@ function showAdminSection(sec) {
   }
 }
 
+// One-Click Migration Handler
+async function runOneClickSheetMigration() {
+  var btn = document.getElementById("btnMigrateSheet");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Migrating Sheet Data to Firebase...';
+  }
+  try {
+    if (typeof migrateGoogleSheetToFirebase !== "function") {
+      throw new Error("Migration engine not loaded. Ensure js/api.js is updated.");
+    }
+    var res = await migrateGoogleSheetToFirebase(true);
+    if (res && res.status === "success") {
+      alert("Migration Complete! Koi data erase nahi hua:\n" +
+        "• Students Ledger: " + res.summary.ledger + "\n" +
+        "• Quizzes: " + res.summary.quizzes + "\n" +
+        "• Attempts: " + res.summary.attempts + "\n" +
+        "• Study Materials: " + res.summary.materials + "\n" +
+        "• Notices: " + res.summary.notices);
+    }
+  } catch (e) {
+    alert("Migration error: " + e.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-cloud-download-alt"></i> Migrate Old Google Sheet Data to Firebase';
+    }
+  }
+}
+
 // =========================================================================
-// EMBEDDED LIVE STUDENTS LEDGER ENGINE (NO EXTERNAL DEPENDENCY)
+// EMBEDDED LIVE STUDENTS LEDGER ENGINE (FIREBASE FIRESTORE)
 // =========================================================================
 
 function renderAdminLedgerDirect(container) {
@@ -214,7 +276,7 @@ function renderAdminLedgerDirect(container) {
     '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">' +
     '<div>' +
     '<h3 style="color:#0f172a; margin:0; font-size:1.2rem;"><i class="fas fa-users-cog" style="color:#0284c7;"></i> Tuition Students Ledger</h3>' +
-    '<small style="color:#64748b;">Real-time synchronized with Google Sheets</small>' +
+    '<small style="color:#64748b;">Real-time synchronized with Firebase Firestore</small>' +
     '</div>' +
     '<div style="display:flex; gap:8px;">' +
     '<button onclick="openAddStudentModal()" style="background:#059669; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; font-size:0.82rem; cursor:pointer;"><i class="fas fa-user-plus"></i> + Add Student</button>' +
@@ -253,7 +315,6 @@ async function loadAdminLedgerTableData() {
 
   var ledgerData = [];
 
-  // Live Sheet Fetch
   try {
     if (typeof API !== "undefined" && API.get) {
       var res = await API.get("getLedger&_t=" + Date.now());
@@ -266,7 +327,6 @@ async function loadAdminLedgerTableData() {
     console.warn("Live ledger fetch fallback:", err);
   }
 
-  // Local storage fallback
   if (ledgerData.length === 0) {
     try {
       ledgerData = JSON.parse(localStorage.getItem("ak_tuition_ledger") || "[]");
@@ -274,7 +334,7 @@ async function loadAdminLedgerTableData() {
   }
 
   if (ledgerData.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;"><i class="fas fa-exclamation-circle fa-2x"></i><p style="margin-top:6px; font-weight:700;">No student ledger record found in Google Sheet.</p></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;"><i class="fas fa-exclamation-circle fa-2x"></i><p style="margin-top:6px; font-weight:700;">Abhi Firebase me koi student record nahi hai. Security & Sync tab se purana data Migrate karein ya "+ Add Student" se add karein.</p></td></tr>';
     return;
   }
 
@@ -283,7 +343,6 @@ async function loadAdminLedgerTableData() {
   var rowsHtml = "";
   for (var i = 0; i < ledgerData.length; i++) {
     var s = ledgerData[i];
-    var sId = s.Student_ID || s.id || ("stu_" + i);
     var sName = s.Name || s.name || "Student";
     var sMob = s.Mobile || s.mobile || "N/A";
     var sClass = s.Class || s.className || "Class 10";
@@ -314,7 +373,7 @@ async function recordQuickPaymentByIndex(idx) {
   if (!s) return;
 
   var feeAmount = Number(s.Monthly_Fee || s.monthlyFee || 1300);
-  if (!confirm(s.Name + " (" + s.Mobile + ") ki ₹" + feeAmount + " payment confirm karein?")) {
+  if (!confirm((s.Name || s.name) + " (" + (s.Mobile || s.mobile) + ") ki ₹" + feeAmount + " payment confirm karein?")) {
     return;
   }
 
@@ -326,7 +385,7 @@ async function recordQuickPaymentByIndex(idx) {
   try {
     if (typeof API !== "undefined" && API.post) {
       await API.post("uploadPaymentReceipt", payload);
-      alert("Payment record sheet par update ho gaya!");
+      alert("Payment record Firebase par update ho gaya!");
     } else {
       alert("Payment locally marked.");
     }
@@ -337,7 +396,7 @@ async function recordQuickPaymentByIndex(idx) {
   loadAdminLedgerTableData();
 }
 
-// Add New Student to Sheet from Admin
+// Add New Student to Firebase from Admin
 function openAddStudentModal() {
   var html = '<div class="modal-overlay" style="display:flex; z-index:10000;" id="addStudentModal">' +
     '<div class="modal-card" style="max-width:440px; width:92%; padding:20px;">' +
@@ -372,7 +431,7 @@ function openAddStudentModal() {
     '<input type="date" id="admStDate" required style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; box-sizing:border-box;">' +
     '</div>' +
     '<button type="submit" id="btnSaveLedger" style="margin-top:10px; background:#059669; color:white; border:none; padding:11px; border-radius:8px; font-weight:700; font-size:0.9rem; cursor:pointer;">' +
-    '<i class="fas fa-save"></i> Save to Google Sheet' +
+    '<i class="fas fa-save"></i> Save to Firebase' +
     '</button>' +
     '</form>' +
     '</div></div>';
@@ -389,7 +448,7 @@ async function handleAdminAddStudentSubmit(e) {
   e.preventDefault();
   var btn = document.getElementById("btnSaveLedger");
   btn.disabled = true;
-  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving to Cloud...';
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving to Firebase...';
 
   var newStudent = {
     action: "saveStudentLedger",
@@ -406,7 +465,7 @@ async function handleAdminAddStudentSubmit(e) {
   try {
     if (typeof API !== "undefined" && API.post) {
       await API.post("saveStudentLedger", newStudent);
-      alert("Student permanently saved in Google Sheet!");
+      alert("Student permanently saved in Firebase!");
     } else {
       alert("Offline: Saved to Local Cache.");
     }
@@ -472,7 +531,7 @@ async function saveAdminSecurityConfig() {
   var saveBtn = document.getElementById("btnSaveConfig");
   if (saveBtn) {
     saveBtn.disabled = true;
-    saveBtn.innerHTML = "<i class='fas fa-spinner fa-spin'></i> Saving to Cloud...";
+    saveBtn.innerHTML = "<i class='fas fa-spinner fa-spin'></i> Saving to Firebase...";
   }
 
   appConfig.adminPass = document.getElementById("cfgAdminPass").value.trim() || "password";
@@ -490,14 +549,14 @@ async function saveAdminSecurityConfig() {
         logoData: appConfig.logoData || ""
       });
     }
-    alert("Settings & Logo Cloud par permanently save ho gaye!");
+    alert("Settings & Logo Firebase par permanently save ho gaye!");
   } catch (err) {
     console.warn("Cloud save warning:", err);
     alert("Local settings save ho gayi hain.");
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
-      saveBtn.innerHTML = "<i class='fas fa-cloud-upload-alt'></i> Save & Sync to Cloud";
+      saveBtn.innerHTML = "<i class='fas fa-cloud-upload-alt'></i> Save & Sync to Firebase";
     }
   }
 }
