@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://aklearningpoint.github.io/ak-learning-point-coaching/sitemap.xml
