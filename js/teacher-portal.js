@@ -1,8 +1,20 @@
-var CLOUD_SYNC_URL = "https://script.google.com/macros/s/AKfycbxgTvxwNwAPetNnU7Ccoa6oq2cP9k67l_yu3gewEVd8bR4dvTqsj1FRcGZgcaOKdG86/exec";
+// =========================================================================
+// TEACHER CONTROL PANEL: GMAIL ROLE AUTH, FOLDER HIERARCHY & FIRESTORE SYNC
+// =========================================================================
 
-// Global Cache for Sheet Attempts
 var cachedSheetAttempts = [];
 var currentTeacherActiveTab = 'list';
+var activeTeacherQuizzes = [];
+var currentLeaderboardParticipants = [];
+var currentLeaderboardQuiz = null;
+
+// Hierarchical Folder Navigation State (Class & Board -> Subject -> Chapters)
+var teacherFolderState = {
+  level: "classes", // "classes" | "subjects" | "chapters"
+  selectedBoard: "",
+  selectedClass: "",
+  selectedSubject: ""
+};
 
 function getTeacherData(key, fallback) {
   try {
@@ -21,11 +33,7 @@ function setTeacherData(key, data) {
   }
 }
 
-var activeTeacherQuizzes = [];
-var currentLeaderboardParticipants = [];
-var currentLeaderboardQuiz = null;
-
-// UPDATED: Browser prompt/alert hatavine Universal Modal jodi didho chhe
+// 1. Entry Point: Gmail Role Verification (Admin & Approved Faculty)
 async function openTeacherPortal() {
   if (typeof toggleDrawer === "function") toggleDrawer();
 
@@ -33,26 +41,30 @@ async function openTeacherPortal() {
   if (!user && typeof AuthManager !== "undefined") {
     try {
       user = await AuthManager.signInWithGoogle();
-    } catch (e) {}
+    } catch (e) {
+      console.warn("Google sign-in skipped:", e);
+    }
   }
 
-  if (user && typeof AuthManager !== "undefined") {
+  if (user && typeof AuthManager !== "undefined" && typeof AuthManager.checkUserRole === "function") {
     var role = await AuthManager.checkUserRole(user);
     if (role === "admin" || role === "faculty") {
+      teacherFolderState.level = "classes";
       renderTeacherDashboard();
       return;
     } else {
-      alert("Aapka Gmail (" + user.email + ") abhi Faculty ke roop me approved nahi hai. Student Portal se 'Apply for Faculty Access' request bhejein.");
+      alert("Aapka Gmail (" + user.email + ") abhi Faculty ke roop me approved nahi hai. Student Portal me jakar 'Apply for Faculty Access' request bhejein.");
       return;
     }
   }
 
-  // Fallback password modal if offline
+  // Fallback password modal only if offline / Auth SDK unavailable
   var appConfig = getTeacherData("ak_app_config", { teacherPass: "pass" });
   var correctPass = (appConfig && appConfig.teacherPass) ? appConfig.teacherPass : "pass";
   if (typeof openPasswordModal === "function") {
     openPasswordModal("Faculty Portal", "Enter Faculty Access Password", function(enteredPass) {
       if (enteredPass === correctPass || enteredPass === "pass") {
+        teacherFolderState.level = "classes";
         renderTeacherDashboard();
         return true;
       }
@@ -62,28 +74,30 @@ async function openTeacherPortal() {
 }
 
 function renderTeacherDashboard() {
+  var userEmail = (typeof auth !== "undefined" && auth && auth.currentUser) ? auth.currentUser.email : "Faculty";
+
   var html = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:#f8fafc; z-index:3000; display:flex; flex-direction:column;">' +
-    '<div style="height:55px; background:var(--primary-navy, #0f172a); color:white; display:flex; align-items:center; justify-content:space-between; padding:0 16px;">' +
+    '<div style="height:55px; background:var(--primary-navy, #0f172a); color:white; display:flex; align-items:center; justify-content:space-between; padding:0 16px; flex-shrink:0;">' +
     '<div style="display:flex; align-items:center; gap:8px;">' +
     '<i class="fas fa-chalkboard-teacher" style="color:#fbbf24;"></i>' +
-    '<strong>Teacher Control Panel</strong>' +
+    '<div><strong style="display:block; line-height:1.1;">Teacher Control Panel</strong><small style="font-size:0.68rem; color:#94a3b8;">' + userEmail + '</small></div>' +
     '</div>' +
     '<div style="display:flex; align-items:center; gap:10px;">' +
     '<button class="nav-pill-btn nav-home-btn" onclick="goHome()"><i class="fas fa-home"></i> Home</button>' +
     '<button onclick="closeDynamicView()" style="background:none; border:none; color:white; font-size:1.3rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
     '</div>' +
     '</div>' +
-    
-    // Balanced Symmetrical 5-Tile Action Bar
-    '<div style="background:white; border-bottom:1px solid #e2e8f0; display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); padding:10px 12px; gap:8px; align-items:center;">' +
+
+    // Balanced 5-Tile Action Bar
+    '<div style="background:white; border-bottom:1px solid #e2e8f0; display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); padding:10px 12px; gap:8px; align-items:center; flex-shrink:0;">' +
     '<button id="tabBtn_maker" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; display:flex; align-items:center; justify-content:center; gap:6px; background:#1e40af; border:2px solid transparent; transition:all 0.2s;" onclick="showTeacherSection(\'maker\')"><i class="fas fa-file-alt"></i> <span>+ Create Quiz</span></button>' +
-    '<button id="tabBtn_list" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; display:flex; align-items:center; justify-content:center; gap:6px; background:#0284c7; border:2px solid transparent; transition:all 0.2s;" onclick="showTeacherSection(\'list\')"><i class="fas fa-chart-line"></i> <span>Manage Quizzes</span></button>' +
+    '<button id="tabBtn_list" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; display:flex; align-items:center; justify-content:center; gap:6px; background:#0284c7; border:2px solid transparent; transition:all 0.2s;" onclick="teacherFolderState.level=\'classes\'; showTeacherSection(\'list\')"><i class="fas fa-folder-open"></i> <span>Manage Quizzes</span></button>' +
     '<button id="tabBtn_material" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; display:flex; align-items:center; justify-content:center; gap:6px; background:#d97706; border:2px solid transparent; transition:all 0.2s;" onclick="openTeacherMaterialModal()"><i class="fas fa-upload"></i> <span>Post Material</span></button>' +
     '<button id="tabBtn_notice" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; display:flex; align-items:center; justify-content:center; gap:6px; background:#eab308; color:#0f172a; font-weight:700; border:2px solid transparent; transition:all 0.2s;" onclick="openTeacherNotificationModal()"><i class="fas fa-bullhorn"></i> <span>Post Notice</span></button>' +
     '<button id="tabBtn_ppt" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; display:flex; align-items:center; justify-content:center; gap:6px; background:#dc2626; border:2px solid transparent; transition:all 0.2s;" onclick="window.location.href=\'teacher-portal.html\'"><i class="fas fa-file-powerpoint"></i> <span>PPT Hub</span></button>' +
     '</div>' +
-    
-    '<div id="teacherContentBody" style="flex:1; overflow-y:auto; padding:16px; max-width:850px; margin:0 auto; width:100%;"></div>' +
+
+    '<div id="teacherContentBody" style="flex:1; overflow-y:auto; padding:16px; max-width:850px; margin:0 auto; width:100%; box-sizing:border-box;"></div>' +
     '</div>';
 
   document.getElementById("dynamicView").innerHTML = html;
@@ -93,11 +107,11 @@ function renderTeacherDashboard() {
 function updateTeacherTabAppearance(activeSec) {
   currentTeacherActiveTab = activeSec;
   var tabIds = ['maker', 'list', 'material', 'notice', 'ppt'];
-  
+
   tabIds.forEach(function(sec) {
     var btn = document.getElementById("tabBtn_" + sec);
     if (!btn) return;
-    
+
     if (sec === activeSec) {
       btn.style.borderColor = "#fbbf24";
       btn.style.boxShadow = "0 0 10px rgba(251, 191, 36, 0.65)";
@@ -115,21 +129,22 @@ function updateTeacherTabAppearance(activeSec) {
 function showTeacherSection(sec) {
   updateTeacherTabAppearance(sec);
   var container = document.getElementById("teacherContentBody");
+  if (!container) return;
 
   if (sec === 'maker') {
     var makerHtml = '<div class="modal-card" style="max-width:100%;">' +
       '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
       '<h3 style="color:var(--primary-navy); margin:0;">Create New Quiz / Examination</h3>' +
-      '<button class="nav-pill-btn nav-back-btn" onclick="showTeacherSection(\'list\')"><i class="fas fa-arrow-left"></i> Quiz List</button>' +
+      '<button class="nav-pill-btn nav-back-btn" onclick="showTeacherSection(\'list\')"><i class="fas fa-arrow-left"></i> Quiz Folders</button>' +
       '</div>' +
       '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
       '<div class="form-group">' +
       '<label>Quiz Title / Chapter Name</label>' +
-      '<input type="text" id="tqTitle" placeholder="e.g. Chapter 3: Atmosphere" required>' +
+      '<input type="text" id="tqTitle" placeholder="e.g. Ch-1 The Pace for Living" required>' +
       '</div>' +
       '<div class="form-group">' +
       '<label>Board</label>' +
-      '<select id="tqBoard"><option value="CBSE">CBSE Board</option><option value="BSEB">BSEB (Bihar Board)</option></select>' +
+      '<select id="tqBoard"><option value="BSEB">BSEB (Bihar Board)</option><option value="CBSE">CBSE Board</option></select>' +
       '</div>' +
       '<div class="form-group">' +
       '<label>Class</label>' +
@@ -138,7 +153,7 @@ function showTeacherSection(sec) {
       '<option value="Class 1">Class 1</option><option value="Class 2">Class 2</option><option value="Class 3">Class 3</option>' +
       '<option value="Class 4">Class 4</option><option value="Class 5">Class 5</option><option value="Class 6">Class 6</option>' +
       '<option value="Class 7">Class 7</option><option value="Class 8">Class 8</option><option value="Class 9">Class 9</option>' +
-      '<option value="Class 10">Class 10</option><option value="Class 11">Class 11</option><option value="Class 12">Class 12</option>' +
+      '<option value="Class 10" selected>Class 10</option><option value="Class 11">Class 11</option><option value="Class 12">Class 12</option>' +
       '</select>' +
       '</div>' +
       '<div class="form-group">' +
@@ -204,7 +219,7 @@ function showTeacherSection(sec) {
 
     if (typeof API !== "undefined" && API.get) {
       API.get("getQuizzes", { allStatus: "true" }).then(function(res) {
-        if (res && res.data && res.data.length > 0) {
+        if (res && Array.isArray(res.data)) {
           activeTeacherQuizzes = res.data;
           setTeacherData("ak_teacher_quizzes", activeTeacherQuizzes);
           renderTeacherQuizList();
@@ -214,21 +229,28 @@ function showTeacherSection(sec) {
   }
 }
 
-function toggleDateGroup(groupId) {
-  var content = document.getElementById("groupId".replace("groupId", groupId));
-  var icon = document.getElementById("icon-" + groupId);
-  if (content) {
-    if (content.style.display === "none" || content.style.display === "") {
-      content.style.display = "block";
-      if (icon) icon.className = "fas fa-chevron-up";
-    } else {
-      content.style.display = "none";
-      if (icon) icon.className = "fas fa-chevron-down";
-    }
-  }
+// =========================================================================
+// HIERARCHICAL CLASS & BOARD -> SUBJECT -> NAME-WISE CHAPTER EXPLORER
+// =========================================================================
+
+function openTeacherClassFolder(board, className) {
+  teacherFolderState.level = "subjects";
+  teacherFolderState.selectedBoard = board;
+  teacherFolderState.selectedClass = className;
+  renderTeacherQuizList();
 }
 
-// LATEST TO OLDEST DATE SORTED LIST
+function openTeacherSubjectFolder(subjectName) {
+  teacherFolderState.level = "chapters";
+  teacherFolderState.selectedSubject = subjectName;
+  renderTeacherQuizList();
+}
+
+function backTeacherFolder(targetLevel) {
+  teacherFolderState.level = targetLevel;
+  renderTeacherQuizList();
+}
+
 async function renderTeacherQuizList() {
   var container = document.getElementById("teacherContentBody");
   if (!container) return;
@@ -236,7 +258,7 @@ async function renderTeacherQuizList() {
   var blacklist = [];
   try {
     blacklist = JSON.parse(localStorage.getItem("ak_deleted_quizzes_blacklist")) || [];
-  } catch(e) { blacklist = []; }
+  } catch (e) { blacklist = []; }
 
   if (Array.isArray(activeTeacherQuizzes) && blacklist.length > 0) {
     activeTeacherQuizzes = activeTeacherQuizzes.filter(function(q) {
@@ -254,14 +276,14 @@ async function renderTeacherQuizList() {
     return;
   }
 
-  if (typeof CLOUD_SYNC_URL !== "undefined" && CLOUD_SYNC_URL && !CLOUD_SYNC_URL.includes("APNA_DEPLOYED")) {
+  // Fetch attempts from Firestore for live attempt counter
+  if (typeof API !== "undefined" && API.get) {
     try {
-      var res = await fetch(CLOUD_SYNC_URL + "?action=getAttempts");
-      var json = await res.json();
-      if (json && json.data && Array.isArray(json.data)) {
-        cachedSheetAttempts = json.data;
+      var attRes = await API.get("getLeaderboard");
+      if (attRes && Array.isArray(attRes.data)) {
+        cachedSheetAttempts = attRes.data;
       }
-    } catch(e) {}
+    } catch (e) {}
   }
 
   var localAttempts = [];
@@ -269,7 +291,7 @@ async function renderTeacherQuizList() {
     var stored1 = JSON.parse(localStorage.getItem("ak_student_attempts") || "[]");
     var stored2 = JSON.parse(localStorage.getItem("ak_quiz_results") || "[]");
     localAttempts = stored1.concat(stored2);
-  } catch(e) {}
+  } catch (e) {}
 
   var allAttemptsCombined = (cachedSheetAttempts || []).concat(localAttempts);
 
@@ -295,69 +317,119 @@ async function renderTeacherQuizList() {
     return Object.keys(uMap).length;
   }
 
-  var groups = {};
-  var dateTimestamps = {};
-
-  for (var i = 0; i < activeTeacherQuizzes.length; i++) {
-    var item = activeTeacherQuizzes[i];
-    var rawDate = item.createdAt || item.Created_At || item.timestamp || item.Timestamp || item.date || item.Date;
-    var dObj = null;
-
-    if (rawDate) {
-      var parsed = new Date(rawDate);
-      if (!isNaN(parsed.getTime())) dObj = parsed;
-    }
-
-    if (!dObj) {
-      var idStr = String(item.id || item.Quiz_ID || "");
-      var timeMatch = idStr.match(/\d{12,}/);
-      if (timeMatch) {
-        var fromId = new Date(parseInt(timeMatch[0], 10));
-        if (!isNaN(fromId.getTime())) dObj = fromId;
+  // LEVEL 1: CLASS & BOARD FOLDERS
+  if (teacherFolderState.level === "classes") {
+    var classGroups = {};
+    activeTeacherQuizzes.forEach(function(q) {
+      var b = String(q.board || "CBSE").trim().toUpperCase();
+      var c = String(q.className || "General").trim();
+      var key = b + "||" + c;
+      if (!classGroups[key]) {
+        classGroups[key] = { board: b, className: c, count: 0 };
       }
-    }
+      classGroups[key].count++;
+    });
 
-    var dateLabel = dObj ? dObj.toLocaleDateString("en-GB", { day: 'numeric', month: 'short', year: 'numeric' }) : "Older Quizzes";
-    var timeScore = dObj ? dObj.getTime() : 0;
+    var sortedKeys = Object.keys(classGroups).sort(function(a, b) {
+      return a.localeCompare(b, undefined, { numeric: true });
+    });
 
-    if (!groups[dateLabel]) {
-      groups[dateLabel] = [];
-      dateTimestamps[dateLabel] = timeScore;
-    } else {
-      if (timeScore > dateTimestamps[dateLabel]) {
-        dateTimestamps[dateLabel] = timeScore;
-      }
-    }
-    groups[dateLabel].push({ quiz: item, originalIndex: i });
+    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">' +
+      '<h3 style="color:var(--primary-navy); margin:0;"><i class="fas fa-folder-open" style="color:#0284c7;"></i> Select Class & Board</h3>' +
+      '<span style="font-size:0.8rem; background:#e0f2fe; color:#0369a1; padding:4px 10px; border-radius:12px; font-weight:700;">Total: ' + activeTeacherQuizzes.length + ' Tests</span>' +
+      '</div>' +
+      '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px;">';
+
+    sortedKeys.forEach(function(k) {
+      var grp = classGroups[k];
+      var badgeColor = grp.board === "BSEB" ? "#d97706" : "#2563eb";
+      var badgeBg = grp.board === "BSEB" ? "#fef3c7" : "#dbeafe";
+
+      html += '<div onclick="openTeacherClassFolder(\'' + grp.board + '\', \'' + grp.className.replace(/'/g, "\\'") + '\')" style="background:white; border:1.5px solid #e2e8f0; border-left:6px solid ' + badgeColor + '; border-radius:14px; padding:16px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 6px rgba(0,0,0,0.04);">' +
+        '<div>' +
+        '<span style="background:' + badgeBg + '; color:' + badgeColor + '; font-size:0.7rem; font-weight:800; padding:2px 8px; border-radius:6px;">' + grp.board + ' BOARD</span>' +
+        '<h4 style="margin:6px 0 2px 0; color:#0f172a; font-size:1.08rem; font-weight:800;">' + grp.className + '</h4>' +
+        '<small style="color:#64748b; font-weight:600;">' + grp.count + ' Quizzes Available</small>' +
+        '</div>' +
+        '<i class="fas fa-chevron-right" style="color:#94a3b8; font-size:1.1rem;"></i>' +
+        '</div>';
+    });
+
+    html += '</div>';
+    container.innerHTML = html;
+    return;
   }
 
-  var sortedDateKeys = Object.keys(groups).sort(function(a, b) {
-    return dateTimestamps[b] - dateTimestamps[a];
-  });
+  // LEVEL 2: SUBJECT FOLDERS INSIDE SELECTED CLASS & BOARD
+  if (teacherFolderState.level === "subjects") {
+    var classQuizzes = activeTeacherQuizzes.filter(function(q) {
+      var b = String(q.board || "CBSE").trim().toUpperCase();
+      var c = String(q.className || "General").trim();
+      return b === teacherFolderState.selectedBoard && c === teacherFolderState.selectedClass;
+    });
 
-  var html = '<h3 style="color:var(--primary-navy); margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;">' +
-             '<span><i class="fas fa-folder"></i> Quizzes by Date</span>' +
-             '<span style="font-size:0.8rem; background:#e0f2fe; color:#0369a1; padding:3px 10px; border-radius:12px;">Total: ' + activeTeacherQuizzes.length + ' Tests</span>' +
-             '</h3>';
+    var subjectGroups = {};
+    classQuizzes.forEach(function(q) {
+      var sub = String(q.subject || "General").trim();
+      if (!subjectGroups[sub]) subjectGroups[sub] = 0;
+      subjectGroups[sub]++;
+    });
 
-  sortedDateKeys.forEach(function(dateKey, gIndex) {
-    var quizItems = groups[dateKey];
-    var groupId = "quizGroup_" + gIndex;
-    var isTopLatest = (gIndex === 0);
+    var sortedSubjects = Object.keys(subjectGroups).sort();
 
-    html += '<div style="margin-bottom:12px; border:1px solid #e2e8f0; border-radius:8px; overflow:hidden; background:#fff;">' +
-      '<div onclick="toggleDateGroup(\'' + groupId + '\')" style="background:#f8fafc; padding:11px 14px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; user-select:none; border-bottom:1px solid #e2e8f0;">' +
-      '<div style="font-weight:700; color:#1e293b; font-size:0.95rem; display:flex; align-items:center; gap:6px;">' +
-      '<i class="far fa-calendar-alt" style="color:#0284c7;"></i> ' + dateKey + ' ' +
-      '<span style="background:#e2e8f0; color:#475569; font-size:0.75rem; padding:1px 7px; border-radius:10px;">' + quizItems.length + ' Tests</span>' +
-      (isTopLatest ? '<span style="background:#dbeafe; color:#1e40af; font-size:0.7rem; padding:1px 6px; border-radius:8px; font-weight:800;">LATEST</span>' : '') +
+    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">' +
+      '<div style="display:flex; align-items:center; gap:10px;">' +
+      '<button onclick="backTeacherFolder(\'classes\')" style="background:#e2e8f0; border:none; color:#1e293b; padding:6px 12px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fas fa-arrow-left"></i> All Classes</button>' +
+      '<h3 style="color:var(--primary-navy); margin:0; font-size:1.05rem;">' + teacherFolderState.selectedClass + ' (' + teacherFolderState.selectedBoard + ') → Subjects</h3>' +
       '</div>' +
-      '<div><i id="icon-' + groupId + '" class="fas fa-chevron-down" style="color:#64748b;"></i></div>' +
       '</div>' +
+      '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:12px;">';
 
-      '<div id="' + groupId + '" style="padding:10px; display:none;">';
+    sortedSubjects.forEach(function(sub) {
+      html += '<div onclick="openTeacherSubjectFolder(\'' + sub.replace(/'/g, "\\'") + '\')" style="background:white; border:1.5px solid #cbd5e1; border-radius:14px; padding:16px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 6px rgba(0,0,0,0.04);">' +
+        '<div style="display:flex; align-items:center; gap:12px;">' +
+        '<div style="width:42px; height:42px; border-radius:10px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; font-size:1.2rem;"><i class="fas fa-book"></i></div>' +
+        '<div>' +
+        '<h4 style="margin:0 0 2px 0; color:#0f172a; font-size:1rem; font-weight:800;">' + sub + '</h4>' +
+        '<small style="color:#64748b; font-weight:600;">' + subjectGroups[sub] + ' Chapters</small>' +
+        '</div>' +
+        '</div>' +
+        '<i class="fas fa-folder-open" style="color:#0284c7;"></i>' +
+        '</div>';
+    });
 
-    quizItems.forEach(function(entry) {
+    html += '</div>';
+    container.innerHTML = html;
+    return;
+  }
+
+  // LEVEL 3: ALPHABETICAL (NAME-WISE) CHAPTER LIST WITH ALL ACTION BUTTONS
+  if (teacherFolderState.level === "chapters") {
+    var chapterEntries = [];
+    for (var i = 0; i < activeTeacherQuizzes.length; i++) {
+      var q = activeTeacherQuizzes[i];
+      var b = String(q.board || "CBSE").trim().toUpperCase();
+      var c = String(q.className || "General").trim();
+      var s = String(q.subject || "General").trim();
+      if (b === teacherFolderState.selectedBoard && c === teacherFolderState.selectedClass && s === teacherFolderState.selectedSubject) {
+        chapterEntries.push({ quiz: q, originalIndex: i });
+      }
+    }
+
+    // Sort chapters alphabetically by title (Ch-1, Ch-2, A-Z)
+    chapterEntries.sort(function(a, b) {
+      return String(a.quiz.title || "").localeCompare(String(b.quiz.title || ""), undefined, { numeric: true, sensitivity: "base" });
+    });
+
+    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">' +
+      '<div style="display:flex; align-items:center; gap:10px;">' +
+      '<button onclick="backTeacherFolder(\'subjects\')" style="background:#e2e8f0; border:none; color:#1e293b; padding:6px 12px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fas fa-arrow-left"></i> Subjects</button>' +
+      '<h3 style="color:var(--primary-navy); margin:0; font-size:1.05rem;">' + teacherFolderState.selectedClass + ' (' + teacherFolderState.selectedBoard + ') • ' + teacherFolderState.selectedSubject + '</h3>' +
+      '</div>' +
+      '<span style="font-size:0.78rem; background:#dcfce7; color:#15803d; padding:3px 10px; border-radius:10px; font-weight:700;">' + chapterEntries.length + ' Chapters (Sorted A-Z)</span>' +
+      '</div>';
+
+    chapterEntries.forEach(function(entry) {
       var q = entry.quiz;
       var idx = entry.originalIndex;
       var isDraft = (q.status === 'draft');
@@ -371,7 +443,7 @@ async function renderTeacherQuizList() {
         '<h4 style="color:var(--primary-navy); margin:0 0 4px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.95rem;">' +
         q.title + ' <span style="background:#e0f2fe; color:#0284c7; padding:1px 7px; border-radius:10px; font-size:0.75rem; font-weight:700;"><i class="fas fa-users"></i> ' + attCount + ' Attempts</span></h4>' +
         '<div style="font-size:0.8rem; color:#64748b;">' +
-        '<strong>' + (q.board || 'CBSE') + '</strong> | <strong>Class ' + (q.className || '—') + '</strong> | <strong>' + (q.subject || '—') + '</strong> • ' + qCount + ' Questions ' +
+        '<strong>' + (q.board || 'CBSE') + '</strong> | <strong>' + (q.className || '—') + '</strong> | <strong>' + (q.subject || '—') + '</strong> • ' + qCount + ' Questions ' +
         (q.isRewarding ? '<span style="background:#fee2e2; color:#dc2626; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:4px;">🎁 Passkey: ' + (q.passkey || '') + '</span>' : '') +
         '<span style="background:' + (isDraft ? '#e2e8f0' : '#dcfce7') + '; color:' + (isDraft ? '#475569' : '#16a34a') + '; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:4px;">' +
         (isDraft ? 'Draft' : 'Live') +
@@ -391,13 +463,14 @@ async function renderTeacherQuizList() {
         '</div>';
     });
 
-    html += '</div></div>';
-  });
-
-  container.innerHTML = html;
+    container.innerHTML = html;
+  }
 }
 
-// POST MATERIAL
+// =========================================================================
+// POST STUDY MATERIAL (FIRESTORE SYNCED)
+// =========================================================================
+
 function openTeacherMaterialModal() {
   updateTeacherTabAppearance('material');
   var modalHtml = '<div class="modal-overlay" style="display:flex; z-index:3600;" id="teacherMaterialModal">' +
@@ -462,22 +535,20 @@ async function saveTeacherMaterial() {
   materials.unshift(newMat);
   setTeacherData("ak_study_materials", materials);
 
-  if (typeof CLOUD_SYNC_URL !== "undefined" && CLOUD_SYNC_URL && !CLOUD_SYNC_URL.includes("APNA_DEPLOYED")) {
-    try {
-      fetch(CLOUD_SYNC_URL, {
-        method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "saveMaterial", material: newMat })
-      });
-    } catch(e) {}
+  if (typeof API !== "undefined" && API.post) {
+    await API.post("saveMaterial", newMat);
   }
 
-  alert("Study Material publish ho gaya!");
+  alert("Study Material Firebase par publish ho gaya!");
   var modal = document.getElementById("teacherMaterialModal");
   if (modal) modal.remove();
   updateTeacherTabAppearance(currentTeacherActiveTab);
 }
 
+// =========================================================================
 // REMAINING LEADERBOARD & UTILITIES
+// =========================================================================
+
 function startTeacherTestPreview(idx) {
   var quiz = activeTeacherQuizzes[idx];
   if (!quiz || !quiz.questions || quiz.questions.length === 0) { alert("No questions!"); return; }
@@ -502,7 +573,7 @@ function deleteQuizPermanently(idx) {
   if (confirm("Delete \"" + quiz.title + "\"?")) {
     var quizId = String(quiz.id || quiz.quizId || "");
     var deletedBlacklist = [];
-    try { deletedBlacklist = JSON.parse(localStorage.getItem("ak_deleted_quizzes_blacklist")) || []; } catch(e) {}
+    try { deletedBlacklist = JSON.parse(localStorage.getItem("ak_deleted_quizzes_blacklist")) || []; } catch (e) {}
     if (quizId && deletedBlacklist.indexOf(quizId) === -1) {
       deletedBlacklist.push(quizId);
       localStorage.setItem("ak_deleted_quizzes_blacklist", JSON.stringify(deletedBlacklist));
@@ -530,12 +601,11 @@ async function fetchAndRenderLeaderboard(quiz, quizIdx) {
   var targetTitleClean = String(quiz.title || quiz.Title || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   var attempts = [];
 
-  if (typeof CLOUD_SYNC_URL !== "undefined" && CLOUD_SYNC_URL && !CLOUD_SYNC_URL.includes("APNA_DEPLOYED")) {
+  if (typeof API !== "undefined" && API.get) {
     try {
-      var res = await fetch(CLOUD_SYNC_URL + "?action=getAttempts");
-      var json = await res.json();
-      var rawList = Array.isArray(json) ? json : (json && json.data ? json.data : []);
-      if (Array.isArray(rawList) && rawList.length > 0) {
+      var res = await API.get("getLeaderboard");
+      var rawList = (res && Array.isArray(res.data)) ? res.data : [];
+      if (rawList.length > 0) {
         cachedSheetAttempts = rawList;
         attempts = rawList.map(function(r) {
           return {
@@ -556,7 +626,7 @@ async function fetchAndRenderLeaderboard(quiz, quizIdx) {
           return idMatch || (targetTitleClean && rTitleClean && (targetTitleClean.includes(rTitleClean) || rTitleClean.includes(targetTitleClean)));
         });
       }
-    } catch(e) {}
+    } catch (e) {}
   }
 
   if (!attempts.length) {
@@ -592,6 +662,7 @@ function saveEditedQuizChanges(idx) {
   editingQuizBuffer.title = document.getElementById("editQuizTitle").value;
   activeTeacherQuizzes[idx] = editingQuizBuffer;
   setTeacherData("ak_teacher_quizzes", activeTeacherQuizzes);
+  if (typeof API !== "undefined" && API.post) API.post("updateQuizMeta", { id: editingQuizBuffer.id, title: editingQuizBuffer.title });
   alert("Quiz updated!");
   renderTeacherDashboard();
 }
