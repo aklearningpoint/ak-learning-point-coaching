@@ -492,3 +492,83 @@ async function migrateGoogleSheetToFirebase(forceReRun) {
   localStorage.setItem("ak_firebase_migration_done", "true");
   return { status: "success", summary: summary };
 }
+
+// =========================================================================
+// 4. ROLE-BASED ACCESS & FACULTY REQUEST ENGINE
+// =========================================================================
+
+// Check if current Gmail is an approved Faculty member
+AuthManager.checkUserRole = async function(user) {
+  var u = user || this.currentUser;
+  if (!u || !u.email) return "guest";
+
+  var email = u.email.toLowerCase().trim();
+  if (ADMIN_GMAIL_WHITELIST.indexOf(email) !== -1) {
+    return "admin";
+  }
+
+  try {
+    if (db) {
+      var facDoc = await db.collection("approved_faculty").doc(email).get();
+      if (facDoc.exists && facDoc.data().status === "approved") {
+        return "faculty";
+      }
+    }
+  } catch (e) {
+    console.warn("Faculty role check error:", e);
+  }
+  return "student";
+};
+
+// Student/Teacher submits request to become Faculty
+AuthManager.requestFacultyAccess = async function(details) {
+  if (!db || !this.currentUser) throw new Error("Please sign in with Gmail first.");
+  var email = this.currentUser.email.toLowerCase().trim();
+
+  await db.collection("faculty_requests").doc(email).set({
+    uid: this.currentUser.uid,
+    email: email,
+    name: String(details.name || "").trim(),
+    mobile: String(details.mobile || "").trim(),
+    subject: String(details.subject || "").trim(),
+    status: "pending",
+    requestedAt: new Date().toISOString()
+  }, { merge: true });
+
+  return true;
+};
+
+// Admin fetches all pending/approved faculty requests
+API.getFacultyRequests = async function() {
+  if (!db) return [];
+  var snap = await db.collection("faculty_requests").get();
+  var list = [];
+  snap.forEach(function(doc) { list.push(doc.data()); });
+  return list;
+};
+
+// Admin approves or revokes Faculty permission
+API.updateFacultyPermission = async function(email, name, subject, approve) {
+  if (!db || !email) return false;
+  var cleanEmail = email.toLowerCase().trim();
+
+  if (approve) {
+    await db.collection("approved_faculty").doc(cleanEmail).set({
+      email: cleanEmail,
+      name: name || "",
+      subject: subject || "",
+      status: "approved",
+      approvedAt: new Date().toISOString()
+    }, { merge: true });
+
+    await db.collection("faculty_requests").doc(cleanEmail).set({
+      status: "approved"
+    }, { merge: true });
+  } else {
+    await db.collection("approved_faculty").doc(cleanEmail).delete();
+    await db.collection("faculty_requests").doc(cleanEmail).set({
+      status: "revoked"
+    }, { merge: true });
+  }
+  return true;
+};
