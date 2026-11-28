@@ -1,5 +1,5 @@
 // =========================================================================
-// ADMIN MASTER CONTROL: GMAIL AUTH, FIREBASE MIGRATION, LEDGER & CONFIG
+// ADMIN MASTER CONTROL: GMAIL AUTH, FACULTY APPROVALS, LEDGER & CONFIG
 // =========================================================================
 
 function getAdminData(key, fallback) {
@@ -19,7 +19,7 @@ function setAdminData(key, data) {
   }
 }
 
-var currentAdminActiveTab = 'branding';
+var currentAdminActiveTab = 'faculty';
 
 var appConfig = getAdminData("ak_app_config", {
   adminPass: "password",
@@ -66,18 +66,16 @@ async function syncCloudAppConfig() {
 
 window.addEventListener("DOMContentLoaded", syncCloudAppConfig);
 
-// UPDATED: Gmail Admin Auth (ak415958@gmail.com) + Password Modal Fallback
+// Gmail Admin Auth (ak415958@gmail.com) + Password Modal Fallback
 async function openAdminPortal() {
   if (typeof toggleDrawer === "function") toggleDrawer();
 
-  // 1. Check if already logged in with authorized Admin Gmail
   var currentUser = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
   if (currentUser && typeof AuthManager !== "undefined" && AuthManager.isAdmin(currentUser)) {
     renderAdminDashboard();
     return;
   }
 
-  // 2. Prompt Google Sign-In for Admin Gmail
   if (typeof AuthManager !== "undefined") {
     try {
       var user = await AuthManager.signInWithGoogle();
@@ -93,7 +91,6 @@ async function openAdminPortal() {
     }
   }
 
-  // 3. Fallback Password Modal (if popup blocked or offline)
   var correctPass = (appConfig && appConfig.adminPass) ? appConfig.adminPass : "password";
   if (typeof openPasswordModal === "function") {
     openPasswordModal("Admin Panel", "Enter Master Admin Password", function(enteredPass) {
@@ -123,31 +120,32 @@ function renderAdminDashboard() {
     '<i class="fas fa-user-shield" style="color:#fbbf24;"></i>' +
     '<div><strong style="display:block; line-height:1.1;">Master Admin Panel</strong><small style="font-size:0.68rem; color:#94a3b8;">' + adminEmail + '</small></div>' +
     '</div>' +
-    '<div style="display:flex; align-items:center; gap:10px;">' +
+    '<div style="display:flex; align-items:center; gap:8px;">' +
+    '<button onclick="openTeacherPortal()" style="background:#4f46e5; color:white; border:none; padding:6px 10px; border-radius:8px; font-size:0.75rem; font-weight:700; cursor:pointer;"><i class="fas fa-chalkboard-teacher"></i> Faculty Tools</button>' +
     '<button class="nav-pill-btn nav-home-btn" onclick="goHome()"><i class="fas fa-home"></i> Home</button>' +
     '<button onclick="closeDynamicView()" style="background:none; border:none; color:white; font-size:1.3rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
     '</div>' +
     '</div>' +
 
-    // Navigation Tabs
-    '<div style="background:white; border-bottom:1px solid #e2e8f0; display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); padding:10px 12px; gap:8px; flex-shrink:0;">' +
-    '<button id="admBtn_branding" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#1e40af; border:2px solid transparent;" onclick="showAdminSection(\'branding\')"><i class="fas fa-shield-alt"></i> Security & Sync</button>' +
-    '<button id="admBtn_ledger" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#0284c7; border:2px solid transparent;" onclick="showAdminSection(\'ledger\')"><i class="fas fa-users-cog"></i> Students Ledger</button>' +
-    '<button id="admBtn_notice" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#eab308; color:#0f172a; font-weight:700; border:2px solid transparent;" onclick="openTeacherNotificationModal()"><i class="fas fa-bullhorn"></i> Post Notice</button>' +
-    '<button id="admBtn_banners" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#7c3aed; border:2px solid transparent;" onclick="showAdminSection(\'banners\')"><i class="fas fa-images"></i> Promo Slides</button>' +
-    '<button id="admBtn_leads" class="btn-primary" style="padding:8px 10px; font-size:0.82rem; margin:0; border-radius:8px; background:#059669; border:2px solid transparent;" onclick="showAdminSection(\'leads\')"><i class="fas fa-address-book"></i> Leads</button>' +
+    // Navigation Tabs (Faculty Requests + Ledger + Notice + Security + Promo)
+    '<div style="background:white; border-bottom:1px solid #e2e8f0; display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); padding:10px 12px; gap:8px; flex-shrink:0;">' +
+    '<button id="admBtn_faculty" class="btn-primary" style="padding:8px 10px; font-size:0.8rem; margin:0; border-radius:8px; background:#6d28d9; border:2px solid transparent;" onclick="showAdminSection(\'faculty\')"><i class="fas fa-user-check"></i> Faculty Access</button>' +
+    '<button id="admBtn_ledger" class="btn-primary" style="padding:8px 10px; font-size:0.8rem; margin:0; border-radius:8px; background:#0284c7; border:2px solid transparent;" onclick="showAdminSection(\'ledger\')"><i class="fas fa-users-cog"></i> Students Ledger</button>' +
+    '<button id="admBtn_notice" class="btn-primary" style="padding:8px 10px; font-size:0.8rem; margin:0; border-radius:8px; background:#eab308; color:#0f172a; font-weight:700; border:2px solid transparent;" onclick="openTeacherNotificationModal()"><i class="fas fa-bullhorn"></i> Post Notice</button>' +
+    '<button id="admBtn_branding" class="btn-primary" style="padding:8px 10px; font-size:0.8rem; margin:0; border-radius:8px; background:#1e40af; border:2px solid transparent;" onclick="showAdminSection(\'branding\')"><i class="fas fa-shield-alt"></i> Security & Sync</button>' +
+    '<button id="admBtn_banners" class="btn-primary" style="padding:8px 10px; font-size:0.8rem; margin:0; border-radius:8px; background:#7c3aed; border:2px solid transparent;" onclick="showAdminSection(\'banners\')"><i class="fas fa-images"></i> Promo Slides</button>' +
     '</div>' +
 
     '<div id="adminContentBody" style="flex:1; overflow-y:auto; padding:16px; max-width:960px; margin:0 auto; width:100%; box-sizing:border-box;"></div>' +
     '</div>';
 
   document.getElementById("dynamicView").innerHTML = html;
-  showAdminSection('branding');
+  showAdminSection('faculty');
 }
 
 function updateAdminTabAppearance(activeSec) {
   currentAdminActiveTab = activeSec;
-  var tabIds = ['branding', 'ledger', 'banners', 'leads'];
+  var tabIds = ['faculty', 'ledger', 'branding', 'banners'];
   tabIds.forEach(function(sec) {
     var btn = document.getElementById("admBtn_" + sec);
     if (!btn) return;
@@ -170,8 +168,16 @@ function showAdminSection(sec) {
   var container = document.getElementById("adminContentBody");
   if (!container) return;
 
-  // 1. BRANDING, SECURITY & ONE-CLICK FIREBASE MIGRATION
-  if (sec === 'branding') {
+  // 1. FACULTY REGISTRATION REQUESTS & PERMISSIONS
+  if (sec === 'faculty') {
+    renderFacultyManagementSection(container);
+  }
+  // 2. STUDENTS LEDGER SECTION
+  else if (sec === 'ledger') {
+    renderAdminLedgerDirect(container);
+  }
+  // 3. BRANDING, SECURITY & ONE-CLICK FIREBASE MIGRATION
+  else if (sec === 'branding') {
     var brandingHtml = '<div class="modal-card" style="max-width:100%;">' +
       '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
       '<h3 style="color:var(--primary-navy, #0f172a); margin:0;">App Logo, Security & Firebase Sync</h3>' +
@@ -209,32 +215,139 @@ function showAdminSection(sec) {
       '</div>';
 
     container.innerHTML = brandingHtml;
-  } 
-  // 2. STUDENTS LEDGER SECTION (FIREBASE FIRESTORE ENGINE)
-  else if (sec === 'ledger') {
-    renderAdminLedgerDirect(container);
-  } 
-  // 3. PROMO BANNERS
+  }
+  // 4. PROMO BANNERS
   else if (sec === 'banners') {
     renderPromoBannersSection(container);
-  } 
-  // 4. COMMUNITY LEADS
-  else if (sec === 'leads') {
-    var leads = getAdminData("ak_community_leads", []);
-    var leadsHtml = "";
-    for (var i = 0; i < leads.length; i++) {
-      var ld = leads[i];
-      leadsHtml += '<div style="padding:10px; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">' +
-        '<div><strong>' + ld.name + '</strong> (' + ld.className + ') - ' + ld.state + '<br><small style="color:#64748b;">Mob: ' + ld.mobile + '</small></div>' +
-        '<a href="https://wa.me/91' + ld.mobile + '" target="_blank" style="background:#25d366; color:white; padding:6px 12px; border-radius:6px; text-decoration:none; font-size:0.85rem;"><i class="fab fa-whatsapp"></i> Chat</a>' +
+  }
+}
+
+// =========================================================================
+// FACULTY ACCESS REQUESTS & APPROVAL ENGINE (FIRESTORE)
+// =========================================================================
+async function renderFacultyManagementSection(container) {
+  container.innerHTML = '<div class="modal-card" style="max-width:100%; padding:18px;">' +
+    '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">' +
+    '<div>' +
+    '<h3 style="color:#0f172a; margin:0; font-size:1.15rem;"><i class="fas fa-chalkboard-teacher" style="color:#6d28d9;"></i> Faculty Access & Approval Requests</h3>' +
+    '<small style="color:#64748b;">Teachers ki Gmail requests approve ya revoke karein</small>' +
+    '</div>' +
+    '<div style="display:flex; gap:8px;">' +
+    '<button onclick="openDirectAddFacultyModal()" style="background:#6d28d9; color:white; border:none; padding:8px 12px; border-radius:8px; font-weight:700; font-size:0.8rem; cursor:pointer;"><i class="fas fa-user-plus"></i> + Direct Approve Gmail</button>' +
+    '<button onclick="renderFacultyManagementSection(document.getElementById(\'adminContentBody\'))" style="background:#0284c7; color:white; border:none; padding:8px 12px; border-radius:8px; font-weight:700; font-size:0.8rem; cursor:pointer;"><i class="fas fa-sync-alt"></i> Refresh</button>' +
+    '</div>' +
+    '</div>' +
+    '<div id="facultyRequestsListBox"><p style="text-align:center; padding:20px; color:#64748b;"><i class="fas fa-spinner fa-spin"></i> Loading Faculty Requests...</p></div>' +
+    '</div>';
+
+  var box = document.getElementById("facultyRequestsListBox");
+  if (!box) return;
+
+  try {
+    var list = (typeof API !== "undefined" && API.getFacultyRequests) ? await API.getFacultyRequests() : [];
+    if (!list || list.length === 0) {
+      box.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; background:#f8fafc; border-radius:12px;">' +
+        '<i class="fas fa-user-clock fa-2x" style="color:#cbd5e1; margin-bottom:8px;"></i>' +
+        '<p style="margin:0; font-weight:600;">Abhi koi pending faculty request nahi hai.</p>' +
+        '<small>Aap upar "+ Direct Approve Gmail" se kisi teacher ko direct access bhi de sakte hain.</small>' +
         '</div>';
+      return;
     }
 
-    container.innerHTML = '<div class="modal-card" style="max-width:100%;">' +
-      '<h3 style="color:var(--primary-navy, #0f172a); margin-bottom:12px;">Community Registered Leads</h3>' +
-      (leadsHtml || '<p style="color:#64748b;">Abhi tak koi naya lead record nahi hai.</p>') +
-      '</div>';
+    // Sort pending first
+    list.sort(function(a, b) {
+      if (a.status === "pending" && b.status !== "pending") return -1;
+      if (a.status !== "pending" && b.status === "pending") return 1;
+      return new Date(b.requestedAt || 0) - new Date(a.requestedAt || 0);
+    });
+
+    var cardsHtml = "";
+    list.forEach(function(item) {
+      var isApproved = (item.status === "approved");
+      var badgeBg = isApproved ? "#dcfce7" : (item.status === "revoked" ? "#fee2e2" : "#fef3c7");
+      var badgeColor = isApproved ? "#15803d" : (item.status === "revoked" ? "#b91c1c" : "#b45309");
+      var statusLabel = isApproved ? "APPROVED FACULTY" : (item.status === "revoked" ? "REVOKED" : "PENDING APPROVAL");
+
+      cardsHtml += '<div style="border:1.5px solid #e2e8f0; border-left:5px solid ' + badgeColor + '; border-radius:12px; padding:14px; margin-bottom:10px; background:white; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">' +
+        '<div>' +
+        '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+        '<strong style="color:#0f172a; font-size:0.98rem;">' + (item.name || "Teacher") + '</strong>' +
+        '<span style="background:' + badgeBg + '; color:' + badgeColor + '; font-size:0.68rem; font-weight:800; padding:2px 8px; border-radius:6px;">' + statusLabel + '</span>' +
+        '</div>' +
+        '<div style="font-size:0.82rem; color:#334155; margin-top:4px;">📧 <strong>' + item.email + '</strong> • 📱 ' + (item.mobile || 'N/A') + '</div>' +
+        '<div style="font-size:0.78rem; color:#64748b; margin-top:2px;">Subject: <strong>' + (item.subject || 'All Subjects') + '</strong></div>' +
+        '</div>' +
+        '<div style="display:flex; gap:8px;">' +
+        (!isApproved ?
+          '<button onclick="handleToggleFacultyPermission(\'' + item.email + '\', \'' + (item.name || '').replace(/'/g, "\\'") + '\', \'' + (item.subject || '').replace(/'/g, "\\'") + '\', true)" style="background:#16a34a; color:white; border:none; padding:8px 14px; border-radius:8px; font-weight:700; font-size:0.8rem; cursor:pointer;"><i class="fas fa-check"></i> Approve Access</button>'
+          :
+          '<button onclick="handleToggleFacultyPermission(\'' + item.email + '\', \'' + (item.name || '').replace(/'/g, "\\'") + '\', \'' + (item.subject || '').replace(/'/g, "\\'") + '\', false)" style="background:#fee2e2; color:#dc2626; border:none; padding:8px 14px; border-radius:8px; font-weight:700; font-size:0.8rem; cursor:pointer;"><i class="fas fa-ban"></i> Revoke</button>') +
+        '</div>' +
+        '</div>';
+    });
+
+    box.innerHTML = cardsHtml;
+  } catch (err) {
+    box.innerHTML = '<p style="color:#dc2626;">Error loading requests: ' + err.message + '</p>';
   }
+}
+
+async function handleToggleFacultyPermission(email, name, subject, approve) {
+  var msg = approve
+    ? "Kya aap " + name + " (" + email + ") ko Faculty Panel ka access grant karna chahte hain?"
+    : "Kya aap " + name + " (" + email + ") ka Faculty access revoke (band) karna chahte hain?";
+  if (!confirm(msg)) return;
+
+  try {
+    await API.updateFacultyPermission(email, name, subject, approve);
+    alert(approve ? "Faculty Access Approved! Ab ye teacher apne Gmail se Faculty Panel khol sakenge." : "Faculty Access Revoked!");
+    renderFacultyManagementSection(document.getElementById("adminContentBody"));
+  } catch (e) {
+    alert("Permission update error: " + e.message);
+  }
+}
+
+function openDirectAddFacultyModal() {
+  var html = '<div class="modal-overlay" style="display:flex; z-index:10005;" id="directFacModal">' +
+    '<div class="modal-card" style="max-width:420px; width:92%; padding:20px; text-align:left;">' +
+    '<div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px; margin-bottom:12px;">' +
+    '<h3 style="margin:0; color:#4c1d95; font-size:1.1rem;"><i class="fas fa-user-plus"></i> Direct Approve Faculty Gmail</h3>' +
+    '<button class="close-btn" onclick="document.getElementById(\'directFacModal\').remove()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
+    '</div>' +
+    '<form onsubmit="handleDirectAddFacultySubmit(event)" style="display:flex; flex-direction:column; gap:10px;">' +
+    '<div><label style="font-size:0.8rem; font-weight:700;">Teacher Gmail ID</label><input type="email" id="dirFacEmail" required placeholder="teacher@gmail.com" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; box-sizing:border-box;"></div>' +
+    '<div><label style="font-size:0.8rem; font-weight:700;">Teacher Name</label><input type="text" id="dirFacName" required placeholder="Full Name" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; box-sizing:border-box;"></div>' +
+    '<div><label style="font-size:0.8rem; font-weight:700;">Subject</label><input type="text" id="dirFacSub" placeholder="e.g. Science / Math" style="width:100%; padding:10px; border-radius:8px; border:1px solid #cbd5e1; box-sizing:border-box;"></div>' +
+    '<button type="submit" style="margin-top:8px; background:#6d28d9; color:white; border:none; padding:11px; border-radius:8px; font-weight:700; cursor:pointer;">Grant Faculty Access</button>' +
+    '</form>' +
+    '</div></div>';
+
+  var div = document.createElement("div");
+  div.innerHTML = html;
+  document.body.appendChild(div.firstElementChild);
+}
+
+async function handleDirectAddFacultySubmit(e) {
+  e.preventDefault();
+  var email = document.getElementById("dirFacEmail").value.trim().toLowerCase();
+  var name = document.getElementById("dirFacName").value.trim();
+  var sub = document.getElementById("dirFacSub").value.trim();
+
+  await API.updateFacultyPermission(email, name, sub, true);
+  if (db) {
+    await db.collection("faculty_requests").doc(email).set({
+      email: email,
+      name: name,
+      subject: sub,
+      status: "approved",
+      requestedAt: new Date().toISOString()
+    }, { merge: true });
+  }
+
+  var modal = document.getElementById("directFacModal");
+  if (modal) modal.remove();
+  alert("Faculty Gmail Approved!");
+  renderFacultyManagementSection(document.getElementById("adminContentBody"));
 }
 
 // One-Click Migration Handler
@@ -330,11 +443,11 @@ async function loadAdminLedgerTableData() {
   if (ledgerData.length === 0) {
     try {
       ledgerData = JSON.parse(localStorage.getItem("ak_tuition_ledger") || "[]");
-    } catch(e) { ledgerData = []; }
+    } catch (e) { ledgerData = []; }
   }
 
   if (ledgerData.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;"><i class="fas fa-exclamation-circle fa-2x"></i><p style="margin-top:6px; font-weight:700;">Abhi Firebase me koi student record nahi hai. Security & Sync tab se purana data Migrate karein ya "+ Add Student" se add karein.</p></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;"><i class="fas fa-exclamation-circle fa-2x"></i><p style="margin-top:6px; font-weight:700;">Abhi Firebase me koi student record nahi hai.</p></td></tr>';
     return;
   }
 
@@ -367,7 +480,6 @@ async function loadAdminLedgerTableData() {
   tbody.innerHTML = rowsHtml;
 }
 
-// Quick Payment Action from Admin Table
 async function recordQuickPaymentByIndex(idx) {
   var s = window.activeAdminLedgerData[idx];
   if (!s) return;
@@ -389,14 +501,13 @@ async function recordQuickPaymentByIndex(idx) {
     } else {
       alert("Payment locally marked.");
     }
-  } catch(e) {
+  } catch (e) {
     alert("Saved locally.");
   }
 
   loadAdminLedgerTableData();
 }
 
-// Add New Student to Firebase from Admin
 function openAddStudentModal() {
   var html = '<div class="modal-overlay" style="display:flex; z-index:10000;" id="addStudentModal">' +
     '<div class="modal-card" style="max-width:440px; width:92%; padding:20px;">' +
@@ -469,7 +580,7 @@ async function handleAdminAddStudentSubmit(e) {
     } else {
       alert("Offline: Saved to Local Cache.");
     }
-  } catch(err) {
+  } catch (err) {
     console.warn("Cloud save failed:", err);
   }
 
