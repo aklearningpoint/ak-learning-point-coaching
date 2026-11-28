@@ -17,7 +17,7 @@
   <meta property="og:url" content="https://aklearningpoint.github.io/ak-learning-point-coaching/index.html">
   <meta property="og:image" content="https://aklearningpoint.github.io/ak-learning-point-coaching/assets/logo.png">
 
-  <!-- Educational Organization Schema (Google Rich Results ke liye) -->
+  <!-- Educational Organization Schema -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -46,7 +46,7 @@
     </div>
   </header>
 
-  <!-- Right Drawer Menu (School Portal safely inside drawer) -->
+  <!-- Right Drawer Menu -->
   <div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()">
     <div class="drawer-content" onclick="event.stopPropagation()">
       <div class="drawer-header">
@@ -54,9 +54,10 @@
         <button class="close-btn" onclick="toggleDrawer()" style="color:white; background:rgba(255,255,255,0.2);"><i class="fas fa-times"></i></button>
       </div>
       <ul class="drawer-menu">
-        <li class="drawer-item" onclick="openStudentAccountModal(); toggleDrawer();"><i class="fas fa-user-circle" style="color:#059669;"></i> My Account (Student Portal)</li>
+        <li class="drawer-item" onclick="launchUnifiedPortal(); toggleDrawer();"><i class="fas fa-user-circle" style="color:#059669;"></i> My Dashboard (Auto Role)</li>
+        <li class="drawer-item" onclick="openStudentAccountModal(); toggleDrawer();"><i class="fas fa-user-graduate" style="color:#0284c7;"></i> Student & Sibling Profiles</li>
+        <li class="drawer-item" onclick="openTeacherPortal()"><i class="fas fa-chalkboard-teacher" style="color:#7c3aed;"></i> Faculty Panel</li>
         <li class="drawer-item" onclick="openAdminPortal()"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Admin Control Panel</li>
-        <li class="drawer-item" onclick="openTeacherPortal()"><i class="fas fa-chalkboard-teacher" style="color:#7c3aed;"></i> Teacher Portal</li>
         <li class="drawer-item" onclick="window.location.href='school/index.html'"><i class="fas fa-school" style="color:#d4af37;"></i> Assent Public School Portal</li>
         <li class="drawer-item" onclick="openOmrPrintModal()"><i class="fas fa-dot-circle" style="color:#d97706;"></i> Print OMR Sheet (100 Q)</li>
         <li class="drawer-item" onclick="triggerSmartShare()"><i class="fab fa-whatsapp" style="color:#25d366;"></i> WhatsApp Smart Share</li>
@@ -65,9 +66,9 @@
   </div>
 
   <!-- Main Scrollable Home View -->
-  <main class="main-container" id="homeView" style="padding: 16px 14px 70px 14px; max-width: 480px; margin: 0 auto; min-height: calc(100vh - 120px); display: flex; flex-direction: column; gap: 16px;">
+  <main class="main-container" id="homeView" style="padding: 16px 14px 70px 14px; max-width: 520px; margin: 0 auto; min-height: calc(100vh - 120px); display: flex; flex-direction: column; gap: 16px;">
 
-    <!-- 1. TODAY'S FEATURED QUIZ CARD -->
+    <!-- 1. TODAY'S FEATURED QUIZ CARD (YouTube / Direct Web Visitors ke liye bhi open) -->
     <div id="dynamicQuizAdBanner" style="background: #17153b; color: white; border-radius: 18px; padding: 18px 16px; box-shadow: 0 8px 24px rgba(23, 21, 59, 0.25); text-align: center; position: relative;">
       <div style="display: flex; align-items: center; justify-content: center; gap: 6px; color: #f87171; font-weight: 700; font-size: 0.95rem; margin-bottom: 4px;">
         <i class="fas fa-bullseye"></i>
@@ -79,50 +80,42 @@
       </button>
     </div>
 
-    <!-- 2. STUDENT PORTAL CARD -->
-    <div onclick="openStudentAccountModal()" style="background: white; border-radius: 18px; padding: 18px 16px; border: 2px solid #38bdf8; border-left: 10px solid #0284c7; box-shadow: 0 8px 20px rgba(2, 132, 199, 0.08); display: flex; align-items: center; gap: 16px; cursor: pointer;">
-      <div style="width: 60px; height: 60px; border-radius: 14px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; flex-shrink: 0;">
-        <i class="fas fa-graduation-cap"></i>
+    <!-- 2. UNIFIED SMART LOGIN / DASHBOARD CARD (Replaces 3 separate login cards) -->
+    <div id="unifiedAuthCard" style="background: white; border-radius: 20px; padding: 22px 18px; border: 2px solid #cbd5e1; border-top: 6px solid #1e40af; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08); text-align: center;">
+      <div style="width: 58px; height: 58px; border-radius: 50%; background: #eff6ff; color: #1e40af; display: flex; align-items: center; justify-content: center; font-size: 1.7rem; margin: 0 auto 10px auto;">
+        <i class="fas fa-user-check"></i>
       </div>
-      <div style="flex: 1;">
-        <h3 style="margin: 0 0 4px 0; color: #0f172a; font-size: 1.25rem; font-weight: 800;">Student Portal</h3>
-        <p style="margin: 0 0 8px 0; color: #475569; font-size: 0.85rem;">Login to access your dashboard & tests</p>
-        <span style="color: #d97706; font-weight: 800; font-size: 0.92rem; display: inline-flex; align-items: center; gap: 6px;">
-          Student Login <i class="fas fa-arrow-right"></i>
-        </span>
-      </div>
-    </div>
-
-    <!-- 3. FACULTY PORTAL CARD -->
-    <div onclick="openTeacherPortal()" style="background: white; border-radius: 18px; padding: 18px 16px; border: 2px solid #6ee7b7; border-left: 10px solid #059669; box-shadow: 0 8px 20px rgba(5, 150, 105, 0.08); display: flex; align-items: center; gap: 16px; cursor: pointer;">
-      <div style="width: 60px; height: 60px; border-radius: 14px; background: #d1fae5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; flex-shrink: 0;">
-        <i class="fas fa-briefcase"></i>
-      </div>
-      <div style="flex: 1;">
-        <h3 style="margin: 0 0 4px 0; color: #0f172a; font-size: 1.25rem; font-weight: 800;">Faculty Portal</h3>
-        <p style="margin: 0 0 8px 0; color: #475569; font-size: 0.85rem;">Educator & staff login for grading & tools</p>
-        <span style="color: #059669; font-weight: 800; font-size: 0.92rem; display: inline-flex; align-items: center; gap: 6px;">
-          Faculty Login <i class="fas fa-arrow-right"></i>
-        </span>
+      <h3 id="unifiedCardTitle" style="margin: 0 0 6px 0; color: #0f172a; font-size: 1.25rem; font-weight: 800;">AK Learning Point Portal</h3>
+      <p id="unifiedCardDesc" style="margin: 0 0 16px 0; color: #475569; font-size: 0.85rem; line-height: 1.45;">
+        Ek baar apne Gmail se sign in karein — Student Dashboard, Sibling Profiles, Faculty Panel aur Admin Control automatic open hoga.
+      </p>
+      <button id="unifiedLoginBtn" onclick="launchUnifiedPortal()" style="width: 100%; background: #ffffff; color: #0f172a; border: 1.5px solid #cbd5e1; padding: 12px 16px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 3px 10px rgba(0,0,0,0.06);">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width: 20px; height: 20px;">
+        <span>Continue with Google (Gmail)</span>
+      </button>
+      <div style="margin-top: 12px; display: flex; justify-content: center; gap: 14px; font-size: 0.76rem; color: #64748b;">
+        <span><i class="fas fa-user-graduate" style="color:#0284c7;"></i> Students</span>
+        <span>•</span>
+        <span><i class="fas fa-chalkboard-teacher" style="color:#059669;"></i> Faculty</span>
+        <span>•</span>
+        <span><i class="fas fa-user-shield" style="color:#1e40af;"></i> Admin</span>
       </div>
     </div>
 
-    <!-- 4. ADMIN PORTAL CARD -->
-    <div onclick="openAdminPortal()" style="background: white; border-radius: 18px; padding: 18px 16px; border: 2px solid #cbd5e1; border-left: 10px solid #1e293b; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08); display: flex; align-items: center; gap: 16px; cursor: pointer;">
-      <div style="width: 60px; height: 60px; border-radius: 14px; background: #e2e8f0; color: #1e293b; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; flex-shrink: 0;">
-        <i class="fas fa-laptop-code"></i>
+    <!-- 3. QUICK PUBLIC TOOLS (No Login Required) -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <div onclick="openOmrPrintModal()" style="background: white; border: 1px solid #e2e8f0; border-left: 4px solid #d97706; border-radius: 12px; padding: 12px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+        <div style="font-weight: 800; color: #0f172a; font-size: 0.86rem;"><i class="fas fa-dot-circle" style="color:#d97706;"></i> Print OMR</div>
+        <small style="color: #64748b; font-size: 0.72rem;">100-Q Practice Sheet</small>
       </div>
-      <div style="flex: 1;">
-        <h3 style="margin: 0 0 4px 0; color: #0f172a; font-size: 1.25rem; font-weight: 800;">Admin Portal</h3>
-        <p style="margin: 0 0 8px 0; color: #475569; font-size: 0.85rem;">Control panel & data management</p>
-        <span style="color: #1e293b; font-weight: 800; font-size: 0.92rem; display: inline-flex; align-items: center; gap: 6px;">
-          Admin Login <i class="fas fa-arrow-right"></i>
-        </span>
+      <div onclick="openCommunityModal()" style="background: white; border: 1px solid #e2e8f0; border-left: 4px solid #16a34a; border-radius: 12px; padding: 12px; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.03);">
+        <div style="font-weight: 800; color: #0f172a; font-size: 0.86rem;"><i class="fas fa-users" style="color:#16a34a;"></i> Join Coaching</div>
+        <small style="color: #64748b; font-size: 0.72rem;">Free Registration</small>
       </div>
     </div>
 
-    <!-- SEO Friendly Footer Info (Search Engine Indexing ke liye) -->
-    <section style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; margin-top: 4px; text-align: center;">
+    <!-- SEO Friendly Footer Info -->
+    <section style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; margin-top: 2px; text-align: center;">
       <h1 style="font-size: 1.02rem; color: #0f172a; margin: 0 0 5px 0;">AK Learning Point Coaching & Online Test Portal</h1>
       <p style="font-size: 0.8rem; color: #475569; margin: 0; line-height: 1.45;">
         Free online chapter-wise MCQ tests, PDF study notes, and student dashboard for <strong>BSEB (Bihar Board)</strong> and <strong>CBSE</strong> students (Class 1 to Class 12 - Science, Math, English, Hindi, Social Science & GK).
@@ -151,7 +144,7 @@
   <div class="modal-overlay" id="communityModal" style="display:none;">
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Join WhatsApp Community</h3>
+        <h3>Join Coaching / Community</h3>
         <button class="close-btn" onclick="closeCommunityModal()"><i class="fas fa-times"></i></button>
       </div>
       <form onsubmit="handleLeadSubmit(event)">
@@ -206,9 +199,7 @@
     </div>
   </div>
 
-  <!-- Firebase App, Auth & Firestore SDK (v10 Compat) -->
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- Firebase App, Auth & Firestore SDK (v10 Compat - Single Clean Load) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -233,6 +224,7 @@
 
       function loadNextScript(index) {
         if (index >= scriptFiles.length) {
+          initUnifiedAuthAndAppMode();
           if (typeof checkAndOpenDirectQuizFromUrl === "function") {
             checkAndOpenDirectQuizFromUrl();
           }
@@ -253,6 +245,71 @@
       loadNextScript(0);
     })();
 
+    // Unified Role-Based Routing (Admin / Faculty / Student) + App Mandatory Login Check
+    function initUnifiedAuthAndAppMode() {
+      var urlParams = new URLSearchParams(window.location.search);
+      var hasDirectQuiz = urlParams.has("quizId") || urlParams.has("quiz");
+      var isStandaloneApp = window.matchMedia("(display-mode: standalone)").matches ||
+                            window.navigator.standalone === true ||
+                            urlParams.get("mode") === "app" ||
+                            typeof window.AppInventor !== "undefined";
+
+      if (typeof AuthManager !== "undefined" && AuthManager.init) {
+        AuthManager.init(async function(user) {
+          var titleEl = document.getElementById("unifiedCardTitle");
+          var descEl = document.getElementById("unifiedCardDesc");
+          var btnEl = document.getElementById("unifiedLoginBtn");
+
+          if (user) {
+            var role = await AuthManager.checkUserRole(user);
+            var roleLabel = role === "admin" ? "Master Admin" : (role === "faculty" ? "Approved Faculty" : "Student Account");
+            if (titleEl) titleEl.innerText = "Welcome, " + (user.displayName || user.email.split("@")[0]);
+            if (descEl) descEl.innerHTML = "Logged in as <strong>" + user.email + "</strong> (" + roleLabel + ")";
+            if (btnEl) {
+              btnEl.style.background = "#1e40af";
+              btnEl.style.color = "#ffffff";
+              btnEl.style.border = "none";
+              btnEl.innerHTML = '<span>Open ' + roleLabel + ' Dashboard</span> <i class="fas fa-arrow-right"></i>';
+            }
+          } else {
+            // If running inside Android App (not a YouTube direct quiz link), enforce Gmail Login
+            if (isStandaloneApp && !hasDirectQuiz) {
+              if (typeof renderGoogleLoginModal === "function") {
+                renderGoogleLoginModal();
+              }
+            }
+          }
+        });
+      }
+    }
+
+    async function launchUnifiedPortal() {
+      var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+      if (!user && typeof AuthManager !== "undefined") {
+        try {
+          user = await AuthManager.signInWithGoogle();
+        } catch (e) {
+          alert("Sign-in cancelled or failed: " + e.message);
+          return;
+        }
+      }
+
+      if (user && typeof AuthManager !== "undefined") {
+        var role = await AuthManager.checkUserRole(user);
+        if (role === "admin" && typeof renderAdminDashboard === "function") {
+          renderAdminDashboard();
+          return;
+        }
+        if (role === "faculty" && typeof renderTeacherDashboard === "function") {
+          renderTeacherDashboard();
+          return;
+        }
+        if (typeof openStudentAccountModal === "function") {
+          openStudentAccountModal();
+        }
+      }
+    }
+
     function toggleDrawer() {
       var d = document.getElementById("drawerOverlay");
       if (d) d.classList.toggle("open");
@@ -264,6 +321,16 @@
       var d = document.getElementById("drawerOverlay");
       if (d) d.classList.remove("open");
       window.scrollTo(0, 0);
+    }
+
+    function openCommunityModal() {
+      var m = document.getElementById("communityModal");
+      if (m) m.style.display = "flex";
+    }
+
+    function closeCommunityModal() {
+      var m = document.getElementById("communityModal");
+      if (m) m.style.display = "none";
     }
 
     // Modal Helper Functions
