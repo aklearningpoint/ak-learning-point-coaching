@@ -1,5 +1,5 @@
 // =========================================================================
-// STUDENT PORTAL MODULE: GMAIL AUTH, SIBLING PROFILES, LMS & FEES ENGINE
+// STUDENT PORTAL MODULE: GMAIL AUTH, SIBLING PROFILES, FACULTY REQUEST & LMS
 // =========================================================================
 
 function getSafeAccountData(key) {
@@ -69,14 +69,11 @@ async function enrichProfileWithLiveLedger(profile) {
 async function openStudentAccountModal() {
   var dv = document.getElementById("dynamicView");
 
-  // Check if Firebase Auth already has a logged-in user
   var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-
   if (!user && typeof AuthManager !== "undefined" && AuthManager.currentUser) {
     user = AuthManager.currentUser;
   }
 
-  // Wait briefly if Firebase Auth is still restoring session on page load
   if (!user && typeof auth !== "undefined" && auth) {
     if (dv) {
       dv.innerHTML = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15,23,42,0.75); z-index:9999; display:flex; align-items:center; justify-content:center; color:white; font-weight:700;"><i class="fas fa-spinner fa-spin" style="margin-right:8px;"></i> Checking Session...</div>';
@@ -100,13 +97,11 @@ async function openStudentAccountModal() {
       renderStudentAccountDashboard(enriched);
       return;
     } else {
-      // Signed in with Gmail, but no student profile created yet
       renderAddSiblingProfileModal(true);
       return;
     }
   }
 
-  // Not signed in yet -> Show Google Sign-In Modal
   renderGoogleLoginModal();
 }
 
@@ -120,8 +115,8 @@ function renderGoogleLoginModal() {
     '<div style="width:64px; height:64px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; margin:0 auto 14px auto; font-size:1.9rem;">' +
     '<i class="fas fa-user-graduate"></i>' +
     '</div>' +
-    '<h3 style="color:#0f172a; margin:0 0 6px 0; font-size:1.32rem; font-weight:800;">Student Portal</h3>' +
-    '<p style="color:#64748b; font-size:0.84rem; margin:0 0 18px 0; line-height:1.45;">Ek baar apne Gmail se sign in karein — hamesha logged in rahein aur ek hi account me bhai-behen (siblings) ki profiles bhi manage karein.</p>' +
+    '<h3 style="color:#0f172a; margin:0 0 6px 0; font-size:1.32rem; font-weight:800;">Account Login</h3>' +
+    '<p style="color:#64748b; font-size:0.84rem; margin:0 0 18px 0; line-height:1.45;">Apne Gmail se sign in karein — Student Dashboard, Sibling Profiles, aur Faculty Access ke liye ek hi login.</p>' +
     '<button id="btnGoogleStudentLogin" onclick="handleStudentGoogleSignIn()" style="width:100%; background:#ffffff; color:#1e293b; border:1.5px solid #cbd5e1; padding:12px 16px; border-radius:12px; font-weight:800; font-size:0.95rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 3px 10px rgba(0,0,0,0.06);">' +
     '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:20px; height:20px;">' +
     '<span>Continue with Google (Gmail)</span>' +
@@ -145,6 +140,19 @@ async function handleStudentGoogleSignIn() {
   try {
     var user = await AuthManager.signInWithGoogle();
     if (user) {
+      // Check if user is already Admin or Approved Faculty
+      if (typeof AuthManager.checkUserRole === "function") {
+        var role = await AuthManager.checkUserRole(user);
+        if (role === "admin" && typeof renderAdminDashboard === "function") {
+          renderAdminDashboard();
+          return;
+        }
+        if (role === "faculty" && typeof renderTeacherDashboard === "function") {
+          renderTeacherDashboard();
+          return;
+        }
+      }
+
       if (AuthManager.activeProfile) {
         var enriched = await enrichProfileWithLiveLedger(Object.assign({}, AuthManager.activeProfile));
         renderStudentAccountDashboard(enriched);
@@ -175,16 +183,16 @@ function renderAddSiblingProfileModal(isFirstProfile) {
   var html = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15, 23, 42, 0.78); backdrop-filter:blur(4px); z-index:10002; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">' +
     '<div style="background:white; max-width:440px; width:100%; border-radius:24px; padding:24px; box-shadow:0 15px 35px rgba(0,0,0,0.22); text-align:center; max-height:92vh; overflow-y:auto;">' +
     '<div style="font-size:2.2rem; margin-bottom:4px;">👨‍🎓</div>' +
-    '<h3 style="color:#0f172a; margin:0 0 4px 0; font-size:1.22rem; font-weight:800;">' + (isFirstProfile ? 'Complete Student Profile' : 'Add Sibling Profile') + '</h3>' +
+    '<h3 style="color:#0f172a; margin:0 0 4px 0; font-size:1.22rem; font-weight:800;">' + (isFirstProfile ? 'Complete Profile' : 'Add Sibling Profile') + '</h3>' +
     '<p style="color:#64748b; font-size:0.78rem; margin:0 0 14px 0;">Linked Gmail: <strong>' + email + '</strong></p>' +
     '<form onsubmit="handleSaveSiblingProfileSubmit(event)" style="display:flex; flex-direction:column; gap:10px; text-align:left;">' +
     '<div>' +
-    '<label style="font-size:0.8rem; font-weight:700; color:#334155;">Student Full Name</label>' +
-    '<input type="text" id="sibName" required placeholder="Enter student name" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;">' +
+    '<label style="font-size:0.8rem; font-weight:700; color:#334155;">Full Name</label>' +
+    '<input type="text" id="sibName" required placeholder="Enter full name" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;">' +
     '</div>' +
     '<div>' +
-    '<label style="font-size:0.8rem; font-weight:700; color:#334155;">Registered Mobile Number (For Fees & Results)</label>' +
-    '<input type="tel" id="sibMobile" required pattern="[0-9]{10}" placeholder="10-digit WhatsApp/Coaching number" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;">' +
+    '<label style="font-size:0.8rem; font-weight:700; color:#334155;">WhatsApp / Mobile Number</label>' +
+    '<input type="tel" id="sibMobile" required pattern="[0-9]{10}" placeholder="10-digit mobile number" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;">' +
     '</div>' +
     '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
     '<div>' +
@@ -203,14 +211,18 @@ function renderAddSiblingProfileModal(isFirstProfile) {
     '</select>' +
     '</div>' +
     '</div>' +
-    '<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px; font-size:0.73rem; color:#64748b; margin-top:4px;">' +
-    '<i class="fas fa-users" style="color:#2563eb;"></i> Ek hi Gmail par max 5 bhai-behen (siblings) ki profiles add karke switch kar sakte hain.' +
-    '</div>' +
     '<button type="submit" id="btnSaveSibling" style="margin-top:8px; background:#059669; color:white; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:0.95rem; cursor:pointer;">' +
-    'Save Profile & Open Dashboard 🚀' +
+    'Continue to Student Dashboard 🚀' +
     '</button>' +
     '</form>' +
-    (!isFirstProfile ? '<button onclick="openStudentAccountModal()" style="margin-top:12px; background:transparent; border:none; color:#64748b; font-size:0.82rem; cursor:pointer;"><i class="fas fa-arrow-left"></i> Back to Dashboard</button>' : '<button onclick="logoutCurrentStudent()" style="margin-top:12px; background:transparent; border:none; color:#dc2626; font-size:0.8rem; cursor:pointer;">Sign out / Switch Gmail</button>') +
+    (isFirstProfile ?
+      '<div style="margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0;">' +
+      '<button onclick="openFacultyRequestModal()" style="width:100%; background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; padding:10px; border-radius:10px; font-weight:700; font-size:0.82rem; cursor:pointer;">' +
+      '<i class="fas fa-chalkboard-teacher"></i> Teacher hain? Apply for Faculty Access' +
+      '</button>' +
+      '<button onclick="logoutCurrentStudent()" style="margin-top:10px; background:transparent; border:none; color:#dc2626; font-size:0.8rem; cursor:pointer;">Sign out / Switch Gmail</button>' +
+      '</div>'
+      : '<button onclick="openStudentAccountModal()" style="margin-top:12px; background:transparent; border:none; color:#64748b; font-size:0.82rem; cursor:pointer;"><i class="fas fa-arrow-left"></i> Back to Dashboard</button>') +
     '</div></div>';
 
   dv.innerHTML = html;
@@ -244,7 +256,81 @@ async function handleSaveSiblingProfileSubmit(e) {
     alert("Profile save karne me dikkat aayi: " + err.message);
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = 'Save Profile & Open Dashboard 🚀';
+      btn.innerHTML = 'Continue to Student Dashboard 🚀';
+    }
+  }
+}
+
+// =========================================================================
+// FACULTY REGISTRATION REQUEST MODAL (TEACHER APPLY -> ADMIN APPROVAL)
+// =========================================================================
+function openFacultyRequestModal() {
+  var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+  if (!user) {
+    alert("Pehle apne Gmail se Sign In karein!");
+    renderGoogleLoginModal();
+    return;
+  }
+
+  var prof = window.currentStudentProfile || {};
+  var existingModal = document.getElementById("facultyReqModal");
+  if (existingModal) existingModal.remove();
+
+  var html = '<div class="modal-overlay" style="display:flex; z-index:10005;" id="facultyReqModal">' +
+    '<div class="modal-card" style="max-width:430px; width:92%; padding:22px; text-align:left;">' +
+    '<div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:14px;">' +
+    '<h3 style="margin:0; color:#4c1d95; font-size:1.15rem;"><i class="fas fa-chalkboard-teacher" style="color:#7c3aed;"></i> Apply for Faculty Access</h3>' +
+    '<button class="close-btn" onclick="document.getElementById(\'facultyReqModal\').remove()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
+    '</div>' +
+    '<p style="font-size:0.8rem; color:#64748b; margin:0 0 12px 0;">Aapki request Master Admin ko bheji jayegi. Approval milte hi aapke Gmail (<strong>' + user.email + '</strong>) par Faculty Panel activate ho jayega.</p>' +
+    '<form onsubmit="handleFacultyRequestSubmit(event)" style="display:flex; flex-direction:column; gap:10px;">' +
+    '<div>' +
+    '<label style="font-size:0.8rem; font-weight:700; color:#334155;">Teacher Full Name</label>' +
+    '<input type="text" id="facReqName" required value="' + (prof.name || user.displayName || '') + '" placeholder="Enter your full name" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;">' +
+    '</div>' +
+    '<div>' +
+    '<label style="font-size:0.8rem; font-weight:700; color:#334155;">WhatsApp Mobile Number</label>' +
+    '<input type="tel" id="facReqMobile" required pattern="[0-9]{10}" value="' + (prof.mobile || '') + '" placeholder="10-digit WhatsApp number" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;">' +
+    '</div>' +
+    '<div>' +
+    '<label style="font-size:0.8rem; font-weight:700; color:#334155;">Main Subject / Qualification</label>' +
+    '<input type="text" id="facReqSubject" required placeholder="e.g. Mathematics & Science (B.Sc)" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;">' +
+    '</div>' +
+    '<button type="submit" id="btnSubmitFacReq" style="margin-top:8px; background:#7c3aed; color:white; border:none; padding:12px; border-radius:10px; font-weight:800; font-size:0.9rem; cursor:pointer;">' +
+    '<i class="fas fa-paper-plane"></i> Send Faculty Approval Request' +
+    '</button>' +
+    '</form>' +
+    '</div></div>';
+
+  var div = document.createElement("div");
+  div.innerHTML = html;
+  document.body.appendChild(div.firstElementChild);
+}
+
+async function handleFacultyRequestSubmit(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  var btn = document.getElementById("btnSubmitFacReq");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending Request...';
+  }
+
+  try {
+    await AuthManager.requestFacultyAccess({
+      name: document.getElementById("facReqName").value.trim(),
+      mobile: document.getElementById("facReqMobile").value.trim(),
+      subject: document.getElementById("facReqSubject").value.trim()
+    });
+
+    var modal = document.getElementById("facultyReqModal");
+    if (modal) modal.remove();
+
+    alert("Request Sent! Aapki Faculty access request Admin Panel ko bhej di gayi hai. Admin approval ke baad aap Faculty Panel use kar sakenge.");
+  } catch (err) {
+    alert("Request bhejne me error aaya: " + err.message);
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send Faculty Approval Request';
     }
   }
 }
@@ -254,12 +340,15 @@ async function renderStudentAccountDashboard(profile) {
   var dv = document.getElementById("dynamicView");
   if (!dv) return;
 
-  // Fetch latest quizzes & notices from Firestore in background
   var allQuizzes = getSafeAccountData("ak_teacher_quizzes") || [];
   var allAttempts = getSafeAccountData("ak_student_attempts") || [];
   var notices = [];
+  var userRole = "student";
 
   try {
+    if (typeof AuthManager !== "undefined" && AuthManager.currentUser && typeof AuthManager.checkUserRole === "function") {
+      userRole = await AuthManager.checkUserRole(AuthManager.currentUser);
+    }
     if (typeof API !== "undefined" && API.get) {
       var qRes = await API.get("getQuizzes");
       if (qRes && Array.isArray(qRes.data)) allQuizzes = qRes.data;
@@ -297,6 +386,7 @@ async function renderStudentAccountDashboard(profile) {
   window.currentAccountAttempts = myAttempts;
   window.currentStudentProfile = profile;
   window.currentClassNotices = filteredNotices;
+  window.currentAccountRole = userRole;
 
   renderEnhancedStudentUI();
 }
@@ -308,6 +398,7 @@ function renderEnhancedStudentUI() {
   var quizzes = window.currentAccountQuizzes || [];
   var featuredQuiz = quizzes.length > 0 ? quizzes[0] : null;
   var siblingCount = (typeof AuthManager !== "undefined" && AuthManager.siblingProfiles) ? AuthManager.siblingProfiles.length : 1;
+  var userRole = window.currentAccountRole || "student";
 
   var dv = document.getElementById("dynamicView");
   if (!dv) return;
@@ -423,7 +514,7 @@ function renderEnhancedStudentUI() {
     '</div>' +
 
     // Doubt Clearance
-    '<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center;">' +
+    '<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
     '<div style="display:flex; align-items:center; gap:10px;">' +
     '<i class="fab fa-whatsapp" style="font-size:1.8rem; color:#16a34a;"></i>' +
     '<div>' +
@@ -433,6 +524,18 @@ function renderEnhancedStudentUI() {
     '</div>' +
     '<a href="https://api.whatsapp.com/send?phone=918826011682&text=Hello%20Teacher,%20mujhe%20ek%20question%20me%20doubt%20hai" target="_blank" style="background:#16a34a; color:white; text-decoration:none; padding:7px 12px; border-radius:8px; font-weight:700; font-size:0.78rem;">Ask Doubt</a>' +
     '</div>' +
+
+    // Faculty Access Request OR Direct Switch to Faculty Panel
+    (userRole === "faculty" || userRole === "admin" ?
+      '<div style="background:#eef2ff; border:1px solid #c7d2fe; border-radius:14px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center;">' +
+      '<div><strong style="color:#1e1b4b; font-size:0.88rem;"><i class="fas fa-chalkboard-teacher" style="color:#4f46e5;"></i> Faculty Access Active</strong><div style="color:#4338ca; font-size:0.74rem;">Aapka account teacher tools ke liye approved hai</div></div>' +
+      '<button onclick="openTeacherPortal()" style="background:#4f46e5; color:white; border:none; padding:7px 12px; border-radius:8px; font-weight:700; font-size:0.78rem; cursor:pointer;">Open Faculty Panel</button>' +
+      '</div>'
+      :
+      '<div style="background:#f5f3ff; border:1px solid #ddd6fe; border-radius:14px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center;">' +
+      '<div><strong style="color:#4c1d95; font-size:0.86rem;"><i class="fas fa-user-tie" style="color:#7c3aed;"></i> Are you a Teacher / Faculty?</strong><div style="color:#6d28d9; font-size:0.73rem;">Quiz aur notes upload karne ke liye request bhejein</div></div>' +
+      '<button onclick="openFacultyRequestModal()" style="background:#7c3aed; color:white; border:none; padding:7px 12px; border-radius:8px; font-weight:700; font-size:0.78rem; cursor:pointer;">Apply Now</button>' +
+      '</div>') +
 
     '</div></div>';
 
