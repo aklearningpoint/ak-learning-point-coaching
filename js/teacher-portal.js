@@ -26,12 +26,30 @@ var currentLeaderboardParticipants = [];
 var currentLeaderboardQuiz = null;
 
 // UPDATED: Browser prompt/alert hatavine Universal Modal jodi didho chhe
-function openTeacherPortal() {
+async function openTeacherPortal() {
   if (typeof toggleDrawer === "function") toggleDrawer();
 
+  var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+  if (!user && typeof AuthManager !== "undefined") {
+    try {
+      user = await AuthManager.signInWithGoogle();
+    } catch (e) {}
+  }
+
+  if (user && typeof AuthManager !== "undefined") {
+    var role = await AuthManager.checkUserRole(user);
+    if (role === "admin" || role === "faculty") {
+      renderTeacherDashboard();
+      return;
+    } else {
+      alert("Aapka Gmail (" + user.email + ") abhi Faculty ke roop me approved nahi hai. Student Portal se 'Apply for Faculty Access' request bhejein.");
+      return;
+    }
+  }
+
+  // Fallback password modal if offline
   var appConfig = getTeacherData("ak_app_config", { teacherPass: "pass" });
   var correctPass = (appConfig && appConfig.teacherPass) ? appConfig.teacherPass : "pass";
-
   if (typeof openPasswordModal === "function") {
     openPasswordModal("Faculty Portal", "Enter Faculty Access Password", function(enteredPass) {
       if (enteredPass === correctPass || enteredPass === "pass") {
@@ -40,14 +58,6 @@ function openTeacherPortal() {
       }
       return false;
     });
-  } else {
-    // Fallback jo index.html ma modal na male
-    var enteredPass = prompt("Enter Teacher Access Password:");
-    if (enteredPass === correctPass || enteredPass === "pass") {
-      renderTeacherDashboard();
-    } else if (enteredPass !== null) {
-      alert("Incorrect Teacher Password!");
-    }
   }
 }
 
