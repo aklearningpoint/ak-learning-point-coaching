@@ -2,24 +2,24 @@
   "name": "AK Learning Point Coaching",
   "short_name": "AK Coaching",
   "description": "Online Mock Tests, Daily Quizzes, Study Notes & Student Portal for CBSE & BSEB Class 1 to 12.",
-  "start_url": "/ak-learning-point-coaching/index.html?mode=app",
-  "scope": "/ak-learning-point-coaching/",
+  "start_url": "https://aklearningpoint.github.io/ak-learning-point-coaching/index.html?mode=app",
+  "scope": "https://aklearningpoint.github.io/ak-learning-point-coaching/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "./assets/logo.png",
+      "src": "https://aklearningpoint.github.io/ak-learning-point-coaching/assets/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./assets/logo.png",
+      "src": "https://aklearningpoint.github.io/ak-learning-point-coaching/assets/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
