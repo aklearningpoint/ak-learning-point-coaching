@@ -8,10 +8,10 @@ var activeTeacherQuizzes = [];
 var currentLeaderboardParticipants = [];
 var currentLeaderboardQuiz = null;
 
-// Hierarchical Folder Navigation State (Class & Board -> Subject -> Chapters)
+// Hierarchical Folder Navigation State (Board Filter -> Class -> Subject -> Chapters)
 var teacherFolderState = {
   level: "classes", // "classes" | "subjects" | "chapters"
-  selectedBoard: "",
+  selectedBoard: "ALL", // "ALL" | "CBSE" | "BSEB"
   selectedClass: "",
   selectedSubject: ""
 };
@@ -31,6 +31,30 @@ function setTeacherData(key, data) {
   } catch (e) {
     console.warn("Storage quota or error", e);
   }
+}
+
+// Helper: Format Quiz Creation Date cleanly
+function formatQuizCreationDate(q) {
+  var rawDate = q.createdAt || q.Created_At || q.timestamp || q.Timestamp || q.date || q.Date;
+  var dObj = null;
+
+  if (rawDate) {
+    var parsed = new Date(rawDate);
+    if (!isNaN(parsed.getTime())) dObj = parsed;
+  }
+
+  if (!dObj) {
+    var idStr = String(q.id || q.Quiz_ID || "");
+    var timeMatch = idStr.match(/\d{12,}/);
+    if (timeMatch) {
+      var fromId = new Date(parseInt(timeMatch[0], 10));
+      if (!isNaN(fromId.getTime())) dObj = fromId;
+    }
+  }
+
+  return dObj
+    ? dObj.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+    : "Date N/A";
 }
 
 // 1. Entry Point: Gmail Role Verification (Admin & Approved Faculty)
@@ -230,12 +254,17 @@ function showTeacherSection(sec) {
 }
 
 // =========================================================================
-// HIERARCHICAL CLASS & BOARD -> SUBJECT -> NAME-WISE CHAPTER EXPLORER
+// HIERARCHICAL CLASS -> SUBJECT -> NAME-WISE CHAPTER (WITH BOARD DROPDOWN)
 // =========================================================================
 
-function openTeacherClassFolder(board, className) {
+function onTeacherBoardFilterChange(newBoard) {
+  teacherFolderState.selectedBoard = newBoard;
+  teacherFolderState.level = "classes";
+  renderTeacherQuizList();
+}
+
+function openTeacherClassFolder(className) {
   teacherFolderState.level = "subjects";
-  teacherFolderState.selectedBoard = board;
   teacherFolderState.selectedClass = className;
   renderTeacherQuizList();
 }
@@ -249,6 +278,27 @@ function openTeacherSubjectFolder(subjectName) {
 function backTeacherFolder(targetLevel) {
   teacherFolderState.level = targetLevel;
   renderTeacherQuizList();
+}
+
+function getBoardFilteredQuizzes() {
+  var selBoard = String(teacherFolderState.selectedBoard || "ALL").toUpperCase();
+  if (selBoard === "ALL") return activeTeacherQuizzes;
+  return activeTeacherQuizzes.filter(function(q) {
+    var b = String(q.board || "CBSE").trim().toUpperCase();
+    return b === selBoard;
+  });
+}
+
+function buildBoardDropdownHtml() {
+  var b = teacherFolderState.selectedBoard || "ALL";
+  return '<div style="display:flex; align-items:center; gap:8px;">' +
+    '<label for="teacherBoardFilterSelect" style="font-size:0.8rem; font-weight:700; color:#475569;"><i class="fas fa-filter" style="color:#0284c7;"></i> Board:</label>' +
+    '<select id="teacherBoardFilterSelect" onchange="onTeacherBoardFilterChange(this.value)" style="padding:6px 10px; border-radius:8px; border:1.5px solid #cbd5e1; background:white; font-weight:700; font-size:0.82rem; color:#0f172a; cursor:pointer; outline:none;">' +
+    '<option value="ALL"' + (b === "ALL" ? " selected" : "") + '>All Boards (CBSE + BSEB)</option>' +
+    '<option value="CBSE"' + (b === "CBSE" ? " selected" : "") + '>CBSE Board</option>' +
+    '<option value="BSEB"' + (b === "BSEB" ? " selected" : "") + '>BSEB (Bihar Board)</option>' +
+    '</select>' +
+    '</div>';
 }
 
 async function renderTeacherQuizList() {
@@ -317,39 +367,45 @@ async function renderTeacherQuizList() {
     return Object.keys(uMap).length;
   }
 
-  // LEVEL 1: CLASS & BOARD FOLDERS
+  var filteredByBoard = getBoardFilteredQuizzes();
+
+  // LEVEL 1: CLASS FOLDERS (Filtered by selected Board Dropdown)
   if (teacherFolderState.level === "classes") {
     var classGroups = {};
-    activeTeacherQuizzes.forEach(function(q) {
-      var b = String(q.board || "CBSE").trim().toUpperCase();
+    filteredByBoard.forEach(function(q) {
       var c = String(q.className || "General").trim();
-      var key = b + "||" + c;
-      if (!classGroups[key]) {
-        classGroups[key] = { board: b, className: c, count: 0 };
+      if (!classGroups[c]) {
+        classGroups[c] = { className: c, count: 0 };
       }
-      classGroups[key].count++;
+      classGroups[c].count++;
     });
 
-    var sortedKeys = Object.keys(classGroups).sort(function(a, b) {
+    var sortedClasses = Object.keys(classGroups).sort(function(a, b) {
       return a.localeCompare(b, undefined, { numeric: true });
     });
 
-    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">' +
-      '<h3 style="color:var(--primary-navy); margin:0;"><i class="fas fa-folder-open" style="color:#0284c7;"></i> Select Class & Board</h3>' +
-      '<span style="font-size:0.8rem; background:#e0f2fe; color:#0369a1; padding:4px 10px; border-radius:12px; font-weight:700;">Total: ' + activeTeacherQuizzes.length + ' Tests</span>' +
+    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px; background:white; padding:12px 14px; border-radius:12px; border:1px solid #e2e8f0;">' +
+      '<div style="display:flex; align-items:center; gap:8px;">' +
+      '<h3 style="color:var(--primary-navy); margin:0; font-size:1.05rem;"><i class="fas fa-folder-open" style="color:#0284c7;"></i> Select Class</h3>' +
+      '<span style="font-size:0.76rem; background:#e0f2fe; color:#0369a1; padding:3px 9px; border-radius:10px; font-weight:700;">' + filteredByBoard.length + ' Tests</span>' +
       '</div>' +
-      '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:12px;">';
+      buildBoardDropdownHtml() +
+      '</div>';
 
-    sortedKeys.forEach(function(k) {
-      var grp = classGroups[k];
-      var badgeColor = grp.board === "BSEB" ? "#d97706" : "#2563eb";
-      var badgeBg = grp.board === "BSEB" ? "#fef3c7" : "#dbeafe";
+    if (sortedClasses.length === 0) {
+      html += '<div class="modal-card" style="text-align:center; padding:24px; color:#64748b;">Selected board ke liye abhi koi quiz nahi hai.</div>';
+      container.innerHTML = html;
+      return;
+    }
 
-      html += '<div onclick="openTeacherClassFolder(\'' + grp.board + '\', \'' + grp.className.replace(/'/g, "\\'") + '\')" style="background:white; border:1.5px solid #e2e8f0; border-left:6px solid ' + badgeColor + '; border-radius:14px; padding:16px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 6px rgba(0,0,0,0.04);">' +
+    html += '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:12px;">';
+
+    sortedClasses.forEach(function(cls) {
+      var grp = classGroups[cls];
+      html += '<div onclick="openTeacherClassFolder(\'' + grp.className.replace(/'/g, "\\'") + '\')" style="background:white; border:1.5px solid #e2e8f0; border-left:6px solid #0284c7; border-radius:14px; padding:16px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; box-shadow:0 2px 6px rgba(0,0,0,0.04);">' +
         '<div>' +
-        '<span style="background:' + badgeBg + '; color:' + badgeColor + '; font-size:0.7rem; font-weight:800; padding:2px 8px; border-radius:6px;">' + grp.board + ' BOARD</span>' +
-        '<h4 style="margin:6px 0 2px 0; color:#0f172a; font-size:1.08rem; font-weight:800;">' + grp.className + '</h4>' +
-        '<small style="color:#64748b; font-weight:600;">' + grp.count + ' Quizzes Available</small>' +
+        '<h4 style="margin:0 0 3px 0; color:#0f172a; font-size:1.08rem; font-weight:800;">' + grp.className + '</h4>' +
+        '<small style="color:#64748b; font-weight:600;">' + grp.count + ' Quizzes • ' + (teacherFolderState.selectedBoard === "ALL" ? "All Boards" : teacherFolderState.selectedBoard) + '</small>' +
         '</div>' +
         '<i class="fas fa-chevron-right" style="color:#94a3b8; font-size:1.1rem;"></i>' +
         '</div>';
@@ -360,12 +416,11 @@ async function renderTeacherQuizList() {
     return;
   }
 
-  // LEVEL 2: SUBJECT FOLDERS INSIDE SELECTED CLASS & BOARD
+  // LEVEL 2: SUBJECT FOLDERS INSIDE SELECTED CLASS
   if (teacherFolderState.level === "subjects") {
-    var classQuizzes = activeTeacherQuizzes.filter(function(q) {
-      var b = String(q.board || "CBSE").trim().toUpperCase();
+    var classQuizzes = filteredByBoard.filter(function(q) {
       var c = String(q.className || "General").trim();
-      return b === teacherFolderState.selectedBoard && c === teacherFolderState.selectedClass;
+      return c === teacherFolderState.selectedClass;
     });
 
     var subjectGroups = {};
@@ -377,11 +432,12 @@ async function renderTeacherQuizList() {
 
     var sortedSubjects = Object.keys(subjectGroups).sort();
 
-    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">' +
+    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px; background:white; padding:12px 14px; border-radius:12px; border:1px solid #e2e8f0;">' +
       '<div style="display:flex; align-items:center; gap:10px;">' +
-      '<button onclick="backTeacherFolder(\'classes\')" style="background:#e2e8f0; border:none; color:#1e293b; padding:6px 12px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fas fa-arrow-left"></i> All Classes</button>' +
-      '<h3 style="color:var(--primary-navy); margin:0; font-size:1.05rem;">' + teacherFolderState.selectedClass + ' (' + teacherFolderState.selectedBoard + ') → Subjects</h3>' +
+      '<button onclick="backTeacherFolder(\'classes\')" style="background:#e2e8f0; border:none; color:#1e293b; padding:6px 12px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fas fa-arrow-left"></i> Classes</button>' +
+      '<h3 style="color:var(--primary-navy); margin:0; font-size:1.05rem;">' + teacherFolderState.selectedClass + ' → Subjects</h3>' +
       '</div>' +
+      buildBoardDropdownHtml() +
       '</div>' +
       '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:12px;">';
 
@@ -403,15 +459,19 @@ async function renderTeacherQuizList() {
     return;
   }
 
-  // LEVEL 3: ALPHABETICAL (NAME-WISE) CHAPTER LIST WITH ALL ACTION BUTTONS
+  // LEVEL 3: ALPHABETICAL (NAME-WISE) CHAPTER LIST WITH CREATION DATE & ALL ACTIONS
   if (teacherFolderState.level === "chapters") {
+    var selBoard = String(teacherFolderState.selectedBoard || "ALL").toUpperCase();
     var chapterEntries = [];
+
     for (var i = 0; i < activeTeacherQuizzes.length; i++) {
       var q = activeTeacherQuizzes[i];
       var b = String(q.board || "CBSE").trim().toUpperCase();
       var c = String(q.className || "General").trim();
       var s = String(q.subject || "General").trim();
-      if (b === teacherFolderState.selectedBoard && c === teacherFolderState.selectedClass && s === teacherFolderState.selectedSubject) {
+      var boardOk = (selBoard === "ALL" || b === selBoard);
+
+      if (boardOk && c === teacherFolderState.selectedClass && s === teacherFolderState.selectedSubject) {
         chapterEntries.push({ quiz: q, originalIndex: i });
       }
     }
@@ -421,12 +481,15 @@ async function renderTeacherQuizList() {
       return String(a.quiz.title || "").localeCompare(String(b.quiz.title || ""), undefined, { numeric: true, sensitivity: "base" });
     });
 
-    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">' +
+    var html = '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px; background:white; padding:12px 14px; border-radius:12px; border:1px solid #e2e8f0;">' +
       '<div style="display:flex; align-items:center; gap:10px;">' +
       '<button onclick="backTeacherFolder(\'subjects\')" style="background:#e2e8f0; border:none; color:#1e293b; padding:6px 12px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fas fa-arrow-left"></i> Subjects</button>' +
-      '<h3 style="color:var(--primary-navy); margin:0; font-size:1.05rem;">' + teacherFolderState.selectedClass + ' (' + teacherFolderState.selectedBoard + ') • ' + teacherFolderState.selectedSubject + '</h3>' +
+      '<div>' +
+      '<h3 style="color:var(--primary-navy); margin:0; font-size:1.02rem;">' + teacherFolderState.selectedClass + ' • ' + teacherFolderState.selectedSubject + '</h3>' +
+      '<small style="color:#15803d; font-weight:700;">' + chapterEntries.length + ' Chapters (A-Z)</small>' +
       '</div>' +
-      '<span style="font-size:0.78rem; background:#dcfce7; color:#15803d; padding:3px 10px; border-radius:10px; font-weight:700;">' + chapterEntries.length + ' Chapters (Sorted A-Z)</span>' +
+      '</div>' +
+      buildBoardDropdownHtml() +
       '</div>';
 
     chapterEntries.forEach(function(entry) {
@@ -436,16 +499,18 @@ async function renderTeacherQuizList() {
       var borderColor = isDraft ? '#94a3b8' : '#16a34a';
       var qCount = q.questions ? q.questions.length : 0;
       var attCount = getLiveQuizAttemptCount(q);
+      var createdDateStr = formatQuizCreationDate(q);
 
       html += '<div class="modal-card" style="max-width:100%; margin-bottom:10px; border-left: 5px solid ' + borderColor + '; padding:12px; box-shadow:0 1px 3px rgba(0,0,0,0.05);">' +
         '<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:8px;">' +
         '<div>' +
-        '<h4 style="color:var(--primary-navy); margin:0 0 4px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.95rem;">' +
+        '<h4 style="color:var(--primary-navy); margin:0 0 5px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.95rem;">' +
         q.title + ' <span style="background:#e0f2fe; color:#0284c7; padding:1px 7px; border-radius:10px; font-size:0.75rem; font-weight:700;"><i class="fas fa-users"></i> ' + attCount + ' Attempts</span></h4>' +
-        '<div style="font-size:0.8rem; color:#64748b;">' +
-        '<strong>' + (q.board || 'CBSE') + '</strong> | <strong>' + (q.className || '—') + '</strong> | <strong>' + (q.subject || '—') + '</strong> • ' + qCount + ' Questions ' +
-        (q.isRewarding ? '<span style="background:#fee2e2; color:#dc2626; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:4px;">🎁 Passkey: ' + (q.passkey || '') + '</span>' : '') +
-        '<span style="background:' + (isDraft ? '#e2e8f0' : '#dcfce7') + '; color:' + (isDraft ? '#475569' : '#16a34a') + '; padding:1px 5px; border-radius:4px; font-weight:700; margin-left:4px;">' +
+        '<div style="font-size:0.8rem; color:#64748b; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">' +
+        '<span><strong>' + (q.board || 'CBSE') + '</strong> | <strong>' + (q.className || '—') + '</strong> | <strong>' + (q.subject || '—') + '</strong> • ' + qCount + ' Questions</span>' +
+        '<span style="background:#f1f5f9; color:#334155; padding:1px 7px; border-radius:6px; font-weight:700; font-size:0.74rem; border:1px solid #cbd5e1;"><i class="far fa-calendar-alt" style="color:#0284c7;"></i> ' + createdDateStr + '</span>' +
+        (q.isRewarding ? '<span style="background:#fee2e2; color:#dc2626; padding:1px 5px; border-radius:4px; font-weight:700;">🎁 Passkey: ' + (q.passkey || '') + '</span>' : '') +
+        '<span style="background:' + (isDraft ? '#e2e8f0' : '#dcfce7') + '; color:' + (isDraft ? '#475569' : '#16a34a') + '; padding:1px 6px; border-radius:4px; font-weight:700;">' +
         (isDraft ? 'Draft' : 'Live') +
         '</span>' +
         '</div>' +
