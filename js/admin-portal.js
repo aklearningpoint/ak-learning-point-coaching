@@ -195,7 +195,7 @@ function showAdminSection(sec) {
       '<label>Upload App Logo (Direct File From Mobile / PC)</label>' +
       '<input type="file" id="adminLogoFileInput" accept="image/*" onchange="previewAndStoreLogo(this)">' +
       '<div style="margin-top:8px; display:flex; align-items:center; gap:12px;">' +
-      '<img id="logoPreviewImg" src="' + (appConfig.logoData || 'https://via.placeholder.com/60') + '" style="width:60px; height:60px; border-radius:50%; border:2px solid #cbd5e1; object-fit:cover;">' +
+      '<img id="logoPreviewImg" src="' + (appConfig.logoData || './assets/icon-192.png') + '" style="width:60px; height:60px; border-radius:50%; border:2px solid #cbd5e1; object-fit:cover;">' +
       '<small id="logoUploadStatus" style="color:#64748b;">Ready to upload</small>' +
       '</div>' +
       '</div>' +
