@@ -15,7 +15,7 @@ function setModuleData(key, data) {
   } catch (e) {}
 }
 
-// 1. STUDENT RESULT LOOKUP ENGINE
+// 1. STUDENT RESULT LOOKUP ENGINE (Direct Firestore Synced)
 function openResultLookupModal() {
   var html = '<div class="modal-overlay" style="display:flex;">' +
     '<div class="modal-card">' +
@@ -44,19 +44,19 @@ async function handleResultSearch(e) {
   e.preventDefault();
   var mobInput = document.getElementById("resLookupMobile").value.trim();
   var listContainer = document.getElementById("resultLookupList");
-  listContainer.innerHTML = '<p style="text-align:center; color:#64748b; padding:15px;"><i class="fas fa-spinner fa-spin"></i> Google Sheet se records khoje ja rahe hain...</p>';
+  listContainer.innerHTML = '<p style="text-align:center; color:#64748b; padding:15px;"><i class="fas fa-spinner fa-spin"></i> Firebase se records khoje ja rahe hain...</p>';
 
   var allRecords = [];
 
   try {
     if (typeof API !== "undefined" && API.get) {
-      var cloudRes = await API.get("getAttempts");
+      var cloudRes = await API.get("getStudentResults", { mobile: mobInput });
       if (cloudRes && cloudRes.status === "success" && Array.isArray(cloudRes.data) && cloudRes.data.length > 0) {
         allRecords = cloudRes.data;
       }
     }
   } catch (err) {
-    console.warn("Cloud fetch fallback:", err);
+    console.warn("Firestore result lookup fallback:", err);
   }
 
   if (allRecords.length === 0) {
@@ -166,7 +166,7 @@ async function viewQuizAnalysisByIndex(idx) {
   var targetQuiz = null;
   try {
     if (typeof API !== "undefined" && API.get) {
-      var qRes = await API.get("getQuizzes");
+      var qRes = await API.get("getQuizzes", { allStatus: "true" });
       if (qRes && qRes.data) {
         targetQuiz = qRes.data.find(function(q) { return String(q.id).trim() === String(att.quizId).trim(); });
       }
@@ -182,12 +182,12 @@ async function viewQuizAnalysisByIndex(idx) {
   var analysisCardsHtml = "";
 
   if (questions.length === 0) {
-    analysisCardsHtml = '<div style="text-align:center; padding:20px; color:#64748b;">Is quiz ke individual questions offline available nahi hain. Total Score: ' + att.score + '/' + att.totalMarks + '</div>';
+    analysisCardsHtml = '<div style="text-align:center; padding:20px; color:#64748b;">Is quiz ke individual questions available nahi hain. Total Score: ' + att.score + '/' + att.totalMarks + '</div>';
   } else {
     for (var qIdx = 0; qIdx < questions.length; qIdx++) {
       var q = questions[qIdx];
-      var chosen = userAns[qIdx] !== undefined ? parseInt(userAns[qIdx]) : -1;
-      var correct = parseInt(q.correctAnswer !== undefined ? q.correctAnswer : 0);
+      var chosen = userAns[qIdx] !== undefined ? parseInt(userAns[qIdx], 10) : -1;
+      var correct = parseInt(q.correctAnswer !== undefined ? q.correctAnswer : 0, 10);
 
       var isCorrect = (chosen === correct);
       var isUnattempted = (chosen === -1);
@@ -250,13 +250,13 @@ async function viewQuizAnalysisByIndex(idx) {
   listContainer.innerHTML = html;
 }
 
-// 2. REWARDING QUIZ ENGINE
+// 2. REWARDING QUIZ ENGINE (Direct Firestore Synced)
 async function openRewardingQuizzes() {
   var rewardingList = [];
 
   try {
     if (typeof API !== "undefined" && API.get) {
-      var res = await API.get("getQuizzes");
+      var res = await API.get("getQuizzes", { rewardingOnly: "true" });
       if (res && res.status === "success" && Array.isArray(res.data)) {
         rewardingList = res.data.filter(function(q) {
           return (q.isRewarding || q.Is_Rewarding) && (q.status === "published" || !q.status);
@@ -359,11 +359,14 @@ function openOnlineCoachingModal() {
 function openTuitionSection() {
   var appConfig = getModuleData("ak_app_config", {});
   var currentTuitionPass = appConfig.tuitionPass || "pass";
-  var enteredPass = prompt("Enter Tuition Access Passkey (Default: pass):");
-  if (enteredPass === currentTuitionPass || enteredPass === "pass") {
-    playInAppVideo("Tuition Special Lecture: Mathematics & Science Concepts", "https://www.youtube.com/embed/dQw4w9WgXcQ");
-  } else if (enteredPass !== null) {
-    alert("Galat passkey! Sahi tuition passkey dalein.");
+  if (typeof openPasswordModal === "function") {
+    openPasswordModal("Tuition Batch", "Enter Tuition Access Passkey", function(enteredPass) {
+      if (enteredPass === currentTuitionPass || enteredPass === "pass") {
+        playInAppVideo("Tuition Special Lecture: Mathematics & Science Concepts", "https://www.youtube.com/embed/dQw4w9WgXcQ");
+        return true;
+      }
+      return false;
+    });
   }
 }
 
@@ -390,65 +393,17 @@ function playInAppVideo(title, embedUrl) {
   document.getElementById("dynamicView").innerHTML = html;
 }
 
-// 4. STUDY MATERIAL FLIP-BOOK
-var sampleFlipPages = [
-  { pageNo: 1, title: "Chapter 1: Nutrition in Plants", content: "All living organisms require food. Plants can synthesize food for themselves but animals including humans cannot. The mode of nutrition in which organisms make food themselves from simple substances is called autotrophic nutrition." },
-  { pageNo: 2, title: "Photosynthesis Process", content: "Leaves are the food factories of plants. The synthesis of food occurs in leaves. Water and minerals present in the soil are absorbed by roots and transported to the leaves through vessels. Carbon dioxide from air is taken in through stomata." },
-  { pageNo: 3, title: "Key Examination Takeaways", content: "Chlorophyll helps leaves capture energy from sunlight. Solar energy is stored as food in leaves. Without photosynthesis, life would not be possible on earth!" }
-];
-
-var currentFlipIndex = 0;
-
+// 4. STUDY MATERIAL FLIP-BOOK (Links to Learning Hub / Smart Reader)
 function openStudyMaterialModal() {
-  currentFlipIndex = 0;
-  renderFlipBookScreen();
-}
-
-function renderFlipBookScreen() {
-  var p = sampleFlipPages[currentFlipIndex];
-  var totalP = sampleFlipPages.length;
-
-  var html = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:#f1f5f9; z-index:3000; display:flex; flex-direction:column;">' +
-    '<div style="height:55px; background:var(--primary-navy); color:white; display:flex; align-items:center; justify-content:space-between; padding:0 16px;">' +
-    '<div><strong>📖 ' + p.title + '</strong></div>' +
-    '<div style="display:flex; align-items:center; gap:8px;">' +
-    '<button class="nav-pill-btn nav-home-btn" onclick="goHome()"><i class="fas fa-home"></i> Home</button>' +
-    '<button onclick="closeDynamicView()" style="background:none; border:none; color:white; font-size:1.3rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
-    '</div>' +
-    '</div>' +
-    '<div style="flex:1; display:flex; align-items:center; justify-content:center; padding:16px;">' +
-    '<div style="background:white; width:100%; max-width:550px; min-height:400px; border-radius:16px; box-shadow:var(--card-shadow); padding:26px; border:1px solid #cbd5e1; display:flex; flex-direction:column; justify-content:space-between;">' +
-    '<div>' +
-    '<div style="text-align:right; font-size:0.8rem; color:#64748b; font-weight:700;">Page ' + p.pageNo + ' of ' + totalP + '</div>' +
-    '<h3 style="color:#2563eb; margin:12px 0;">' + p.title + '</h3>' +
-    '<p style="font-size:1.05rem; line-height:1.7; color:#334155;">' + p.content + '</p>' +
-    '</div>' +
-    '<div style="display:flex; justify-content:space-between; align-items:center; margin-top:20px; border-top:1px solid #e2e8f0; padding-top:14px;">' +
-    '<button class="btn-primary" style="width:auto; padding:8px 16px; background:#64748b;" ' + (currentFlipIndex === 0 ? 'disabled style="opacity:0.4;"' : '') + ' onclick="prevFlipPage()"><i class="fas fa-chevron-left"></i> Previous</button>' +
-    '<button class="btn-primary" style="width:auto; padding:8px 16px; background:#2563eb;" ' + (currentFlipIndex === totalP - 1 ? 'disabled style="opacity:0.4;"' : '') + ' onclick="nextFlipPage()">Next <i class="fas fa-chevron-right"></i></button>' +
-    '</div>' +
-    '</div></div></div>';
-
-  document.getElementById("dynamicView").innerHTML = html;
-}
-
-function prevFlipPage() {
-  if (currentFlipIndex > 0) {
-    currentFlipIndex--;
-    renderFlipBookScreen();
-  }
-}
-
-function nextFlipPage() {
-  if (currentFlipIndex < sampleFlipPages.length - 1) {
-    currentFlipIndex++;
-    renderFlipBookScreen();
-  }
+  window.location.href = "learning-hub.html";
 }
 
 // 5. OMR PRINTABLE SHEET ENGINE (A4 100 Q)
 function openOmrPrintModal() {
-  if (typeof toggleDrawer === "function") toggleDrawer();
+  if (typeof toggleDrawer === "function") {
+    var d = document.getElementById("drawerOverlay");
+    if (d && d.classList.contains("open")) toggleDrawer();
+  }
 
   var html = '<div class="modal-overlay" style="display:flex;">' +
     '<div class="modal-card">' +
@@ -458,7 +413,7 @@ function openOmrPrintModal() {
     '</div>' +
     '<div class="form-group">' +
     '<label>Header Title (Bold)</label>' +
-    '<input type="text" id="omrHeaderTitle" value="ASSENT PUBLIC SCHOOL / AK LEARNING POINT">' +
+    '<input type="text" id="omrHeaderTitle" value="AK LEARNING POINT COACHING">' +
     '</div>' +
     '<div class="form-group">' +
     '<label>Address / Sub-heading (Optional)</label>' +
@@ -487,7 +442,7 @@ function openOmrPrintModal() {
 function generateA4OmrSheet() {
   var title = document.getElementById("omrHeaderTitle").value;
   var address = document.getElementById("omrAddress").value;
-  var totalQ = parseInt(document.getElementById("omrTotalQ").value) || 100;
+  var totalQ = parseInt(document.getElementById("omrTotalQ").value, 10) || 100;
   var fullMarks = document.getElementById("omrFullMarks").value || 100;
 
   var win = window.open("", "_blank");
@@ -562,7 +517,7 @@ function generateA4OmrSheet() {
   );
 }
 
-// 6. WHATSAPP COMMUNITY LEAD HANDLER
+// 6. COACHING REGISTRATION HANDLER (Firestore Synced)
 function openCommunityModal() {
   var modal = document.getElementById("communityModal");
   if (modal) modal.style.display = "flex";
@@ -573,29 +528,33 @@ function closeCommunityModal() {
   if (modal) modal.style.display = "none";
 }
 
-function handleLeadSubmit(e) {
+async function handleLeadSubmit(e) {
   e.preventDefault();
   var leadData = {
+    id: "lead_" + Date.now(),
+    title: "New Coaching Inquiry: " + document.getElementById("leadName").value.trim(),
+    message: "Class: " + document.getElementById("leadClass").value + " | State: " + document.getElementById("leadState").value.trim() + " | Mobile: " + document.getElementById("leadMobile").value.trim(),
+    type: "lead",
     name: document.getElementById("leadName").value.trim(),
     state: document.getElementById("leadState").value.trim(),
     mobile: document.getElementById("leadMobile").value.trim(),
-    className: document.getElementById("leadClass").value
+    className: document.getElementById("leadClass").value,
+    timestamp: new Date().toISOString()
   };
 
   var leads = getModuleData("ak_community_leads", []);
-  leads.push({ name: leadData.name, state: leadData.state, mobile: leadData.mobile, className: leadData.className, timestamp: new Date().toISOString() });
+  leads.push(leadData);
   setModuleData("ak_community_leads", leads);
 
   if (typeof API !== "undefined" && API.post) {
-    API.post("submitLead", leadData);
+    await API.post("saveNotification", leadData);
   }
 
-  alert("Registration Successful! Connecting to official WhatsApp group...");
+  alert("Registration Successful! Aapki details AK Learning Point Coaching par save ho gayi hain.");
   closeCommunityModal();
-  window.open("https://chat.whatsapp.com/CXwYDb3tRIZ8gSsDuQey0I?s=cl&p=a&mlu=4&ilr=4", "_blank");
 }
 
-// 7. DYNAMIC LIVE QUIZ AD BANNER ENGINE
+// 7. DYNAMIC LIVE QUIZ AD BANNER ENGINE (Fixed DOM ID & Direct Launch)
 var activeAdQuizzes = [];
 var currentAdIndex = 0;
 var adBannerTimer = null;
@@ -650,25 +609,25 @@ function renderCurrentAdQuiz() {
   var q = activeAdQuizzes[currentAdIndex];
   if (!q) return;
 
-  var titleEl = document.getElementById("quizAdTitle");
+  var headerEl = document.getElementById("quizAdHeader");
   var metaEl = document.getElementById("quizAdMeta");
-  var indEl = document.getElementById("quizAdTickerIndicator");
   var btnEl = document.getElementById("quizAdActionBtn");
 
-  if (titleEl) titleEl.innerText = q.title;
+  if (headerEl) {
+    headerEl.innerText = "Today's Featured Quiz (" + (currentAdIndex + 1) + "/" + activeAdQuizzes.length + "): " + q.title;
+  }
   if (metaEl) {
-    var qCount = q.questions ? q.questions.length : 10;
+    var qCount = Array.isArray(q.questions) ? q.questions.length : 10;
     metaEl.innerText = (q.className || 'General') + " • " + (q.subject || 'All Subjects') + " • " + qCount + " Questions";
   }
-  if (indEl) indEl.innerText = (currentAdIndex + 1) + "/" + activeAdQuizzes.length;
 
   if (btnEl) {
     btnEl.onclick = function() {
-      if (typeof openQuizEntryModalByObject === "function") {
-        openQuizEntryModalByObject(q);
-      } else if (typeof startTeacherTestPreview === "function") {
-        var appBaseUrl = window.location.origin + window.location.pathname.replace("index.html", "");
-        window.location.href = appBaseUrl + "index.html?quizId=" + encodeURIComponent(q.id || q.title);
+      window.activeLoadedQuizzes = [q];
+      if (typeof openQuizEntryModalByIndex === "function") {
+        openQuizEntryModalByIndex(0);
+      } else {
+        window.location.href = "index.html?quizId=" + encodeURIComponent(q.id || q.title);
       }
     };
   }
