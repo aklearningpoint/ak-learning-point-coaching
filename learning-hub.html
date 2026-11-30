@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Learning Hub & Study Center - AK Learning Point</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Kindle Study Reader & Learning Hub - AK Learning Point</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Firebase Core, Auth & Firestore SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
   <style>
     :root {
       --primary: #1e3a8a;
@@ -21,75 +27,96 @@
     .hub-header {
       background: linear-gradient(135deg, #0f172a, var(--primary));
       color: #fff;
-      padding: 16px 24px;
+      padding: 14px 20px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       box-shadow: 0 4px 12px rgba(0,0,0,0.15);
     }
-    .hub-title h2 { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; }
+    .hub-title h2 { font-size: 19px; font-weight: 800; letter-spacing: 0.4px; }
     .hub-title p { font-size: 12px; color: #93c5fd; }
-    .header-actions { display: flex; gap: 10px; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
     .btn-header {
       background: rgba(255,255,255,0.15);
       border: 1px solid rgba(255,255,255,0.3);
       color: #fff;
-      padding: 8px 14px;
-      border-radius: 6px;
+      padding: 7px 13px;
+      border-radius: 8px;
       cursor: pointer;
       font-weight: 600;
       font-size: 13px;
-      transition: 0.2s;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
       gap: 6px;
     }
-    .btn-header:hover { background: rgba(255,255,255,0.3); }
+    .btn-header:hover { background: rgba(255,255,255,0.28); }
 
-    /* Container & Tabs */
-    .main-container { max-width: 1100px; margin: 25px auto; padding: 0 15px; }
-    .hub-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; flex-wrap: wrap; }
-    .hub-tab-btn {
-      background: transparent;
-      border: none;
-      padding: 10px 18px;
+    /* Container & Filters */
+    .main-container { max-width: 1100px; margin: 20px auto; padding: 0 15px; }
+    .filter-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      background: #fff;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+    }
+    .class-select {
+      padding: 7px 12px;
       border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
       font-weight: 700;
-      font-size: 14px;
-      color: #64748b;
+      font-size: 13px;
+      color: #0f172a;
+      background: #f8fafc;
+      outline: none;
+    }
+    .hub-tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .hub-tab-btn {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-weight: 700;
+      font-size: 13px;
+      color: #475569;
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       transition: 0.2s;
     }
-    .hub-tab-btn.active { background: var(--accent); color: #fff; }
+    .hub-tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
     /* Resource Cards Grid */
     .resource-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-      gap: 20px;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 16px;
     }
     .res-card {
       background: #fff;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
+      border-radius: 12px;
       overflow: hidden;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
       transition: 0.2s;
       display: flex;
       flex-direction: column;
     }
-    .res-card:hover { transform: translateY(-3px); box-shadow: 0 6px 14px rgba(0,0,0,0.1); }
+    .res-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(0,0,0,0.1); }
     .res-card-top { padding: 15px; flex: 1; }
     .badge-type {
       display: inline-block;
       font-size: 11px;
       font-weight: 700;
       padding: 3px 8px;
-      border-radius: 4px;
+      border-radius: 5px;
       margin-bottom: 8px;
       text-transform: uppercase;
     }
@@ -98,206 +125,246 @@
     .badge-pdf { background: #e0e7ff; color: #4338ca; }
     .badge-ppt { background: #fae8ff; color: #a21caf; }
     .badge-image { background: #dcfce7; color: #16a34a; }
-    .res-title { font-size: 16px; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
-    .res-meta { font-size: 12px; color: #64748b; margin-bottom: 10px; }
+    .res-title { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
+    .res-meta { font-size: 12px; color: #64748b; }
     .res-card-actions {
       background: #f8fafc;
       border-top: 1px solid #e2e8f0;
       padding: 10px 15px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
     }
     .btn-open {
-      background: var(--accent);
+      background: var(--primary);
       color: #fff;
       border: none;
-      padding: 7px 15px;
-      border-radius: 5px;
-      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-weight: 700;
       cursor: pointer;
-      font-size: 12.5px;
+      font-size: 13px;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       width: 100%;
       justify-content: center;
     }
 
-    /* =================== PREMIUM READER STYLING =================== */
+    /* =================== KINDLE BOOK READER MODAL =================== */
     .viewer-modal {
       position: fixed;
       top: 0; left: 0; width: 100vw; height: 100vh;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(6px);
       z-index: 9999;
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 10px;
-    }
-    
-    .premium-reader-wrapper {
-      position: relative;
-      border-radius: 14px;
-      padding: 3.5px;
-      background: linear-gradient(135deg, #3b82f6, #ec4899, #8b5cf6, #10b981);
-      box-shadow: 0 12px 35px rgba(0,0,0,0.35);
-      width: 95%;
-      max-width: 980px;
-      height: 90vh;
-      display: flex;
-      animation: borderGlow 6s ease infinite alternate;
-    }
-    @keyframes borderGlow {
-      0% { filter: hue-rotate(0deg); }
-      100% { filter: hue-rotate(45deg); }
+      padding: 6px;
     }
 
-    .viewer-content {
+    .kindle-book-shell {
       position: relative;
-      background: #fff;
       width: 100%;
-      height: 100%;
-      border-radius: 11px;
+      max-width: 820px;
+      height: 94vh;
+      border-radius: 14px;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      transition: filter 0.2s ease, background 0.3s ease;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.1);
+      transition: background 0.3s ease, color 0.3s ease, filter 0.2s ease;
+    }
+
+    /* Kindle Themes */
+    .theme-day { background: #ffffff !important; color: #1a1a1a !important; }
+    .theme-sepia { background: #f8f1e3 !important; color: #3b2e1e !important; }
+    .theme-night { background: #121212 !important; color: #dcdcdc !important; }
+
+    /* Top Kindle Toolbar */
+    .kindle-topbar {
+      padding: 8px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 1px solid rgba(128, 128, 128, 0.22);
+      z-index: 20;
+    }
+    .kindle-book-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      max-width: 240px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kindle-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .k-btn {
+      background: rgba(128, 128, 128, 0.14);
+      border: 1px solid rgba(128, 128, 128, 0.28);
+      color: inherit;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .k-btn:hover { background: rgba(128, 128, 128, 0.25); }
+
+    /* Book Page Viewport with Realistic Spine Shadow */
+    .kindle-stage {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      perspective: 1600px;
+      user-select: none;
+    }
+
+    /* Subtle Center Book Spine Crease Effect */
+    .kindle-stage::before {
+      content: "";
+      position: absolute;
+      top: 0; bottom: 0; left: 0; width: 16px;
+      background: linear-gradient(to right, rgba(0,0,0,0.09), transparent);
+      pointer-events: none;
+      z-index: 3;
     }
 
     .reader-watermark {
       position: absolute;
       top: 50%;
       left: 50%;
-      transform: translate(-50%, -50%) rotate(-25deg);
-      font-size: 3.2rem;
+      transform: translate(-50%, -50%) rotate(-24deg);
+      font-size: 2.6rem;
       font-weight: 900;
-      color: rgba(15, 23, 42, 0.04);
+      opacity: 0.04;
       pointer-events: none;
-      user-select: none;
       text-align: center;
-      z-index: 2;
+      z-index: 1;
       white-space: nowrap;
-      line-height: 1.2;
     }
 
-    .viewer-header {
-      background: #f8fafc;
-      color: #0f172a;
-      border-bottom: 1px solid #e2e8f0;
-      padding: 10px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      z-index: 10;
-    }
-    .viewer-header h3 { font-size: 15px; font-weight: 700; }
-    
-    .reader-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .reader-tool-btn {
-      background: #fff;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 4px 9px;
-      cursor: pointer;
-      font-size: 12px;
-      font-weight: 600;
-      color: #334155;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .reader-tool-btn:hover { background: #f1f5f9; }
-
-    .viewer-body {
+    /* Animated Turning Page Leaf */
+    .kindle-page-leaf {
       position: relative;
       flex: 1;
-      padding: 16px;
-      overflow-y: auto;
+      padding: 22px 26px 14px 28px;
       display: flex;
       flex-direction: column;
+      justify-content: space-between;
+      overflow-y: auto;
       z-index: 5;
+      transform-origin: left center;
+      backface-visibility: hidden;
     }
 
-    /* Themes */
-    .theme-day { background: #ffffff !important; color: #1e293b !important; }
-    .theme-sepia { background: #fcf6e8 !important; color: #433422 !important; }
-    .theme-night { background: #181a1b !important; color: #e8e6e3 !important; }
-    .theme-night .slide-box { background: #23272a !important; color: #e8e6e3 !important; border-color: #3f4448 !important; }
-    .theme-night .slide-body-text { color: #dcdcdc !important; }
-    .theme-night .quiz-option { background: #2c2f33 !important; border-color: #40444b !important; color: #e8e6e3 !important; }
-
-    .slide-box {
-      background: #fff;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 12px;
-      padding: 24px 28px;
-      flex: 1;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      overflow-y: auto;
+    @keyframes pageTurnForward {
+      0% { opacity: 0.25; transform: perspective(1400px) rotateY(22deg) translateX(24px); box-shadow: -18px 0 30px rgba(0,0,0,0.18); }
+      100% { opacity: 1; transform: perspective(1400px) rotateY(0deg) translateX(0); box-shadow: none; }
     }
-    .slide-type-tag { font-size: 12px; font-weight: bold; color: var(--accent); margin-bottom: 12px; text-transform: uppercase; }
-    .slide-body-text { font-size: 16px; line-height: 1.8; color: #1e293b; white-space: pre-wrap; font-family: 'Georgia', serif; }
-    .slide-controls {
+    @keyframes pageTurnBackward {
+      0% { opacity: 0.25; transform: perspective(1400px) rotateY(-22deg) translateX(-24px); box-shadow: 18px 0 30px rgba(0,0,0,0.18); }
+      100% { opacity: 1; transform: perspective(1400px) rotateY(0deg) translateX(0); box-shadow: none; }
+    }
+    .anim-turn-next { animation: pageTurnForward 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-turn-prev { animation: pageTurnBackward 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    .book-chapter-header {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      opacity: 0.65;
+      font-weight: 700;
+      margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 15px;
-      padding-top: 12px;
-      border-top: 1px solid #e2e8f0;
     }
-    .btn-slide-nav {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      padding: 8px 18px;
-      border-radius: 6px;
+
+    .book-prose {
+      font-family: 'Georgia', 'Merriweather', 'Times New Roman', serif;
+      font-size: 18px;
+      line-height: 1.85;
+      white-space: pre-wrap;
+      text-align: justify;
+      flex: 1;
+    }
+
+    /* Invisible Left/Right Edge Tap Zones (Like Real Kindle) */
+    .tap-zone-left, .tap-zone-right {
+      position: absolute;
+      top: 48px;
+      bottom: 48px;
+      width: 14%;
+      z-index: 8;
+      cursor: pointer;
+    }
+    .tap-zone-left { left: 0; }
+    .tap-zone-right { right: 0; }
+
+    /* Bottom Kindle Footer & Progress Bar */
+    .kindle-footer {
+      padding: 8px 16px 10px 16px;
+      border-top: 1px solid rgba(128, 128, 128, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 20;
+    }
+    .kindle-progress-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(128, 128, 128, 0.22);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .kindle-progress-fill {
+      height: 100%;
+      background: #d97706;
+      transition: width 0.25s ease;
+    }
+    .kindle-nav-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Interactive Practice Slide Inside Book */
+    .quiz-option {
+      background: rgba(128, 128, 128, 0.12);
+      border: 1.5px solid rgba(128, 128, 128, 0.3);
+      padding: 11px 14px;
+      border-radius: 8px;
+      margin: 8px 0;
       cursor: pointer;
       font-weight: 600;
+      font-size: 15px;
     }
-    .btn-slide-nav:disabled { background: #94a3b8; cursor: not-allowed; }
-
-    .quiz-option {
-      background: #f1f5f9;
-      border: 1.5px solid #cbd5e1;
-      padding: 12px 16px;
-      border-radius: 8px;
-      margin: 8px 0;
-      cursor: pointer;
-      font-weight: 500;
-      transition: 0.2s;
-    }
-    .quiz-option:hover { background: #e2e8f0; }
-    .quiz-option.correct { background: #dcfce7 !important; border-color: #22c55e !important; color: #15803d !important; font-weight: bold; }
-    .quiz-option.wrong { background: #fee2e2 !important; border-color: #ef4444 !important; color: #b91c1c !important; }
+    .quiz-option.correct { background: #15803d !important; border-color: #22c55e !important; color: #fff !important; }
+    .quiz-option.wrong { background: #b91c1c !important; border-color: #ef4444 !important; color: #fff !important; }
 
     .index-item-card {
-      background: #f8fafc;
-      border: 1.5px solid #cbd5e1;
+      background: rgba(128, 128, 128, 0.1);
+      border: 1px solid rgba(128, 128, 128, 0.25);
       border-radius: 8px;
-      padding: 12px 16px;
-      margin: 8px 0;
+      padding: 10px 14px;
+      margin: 7px 0;
       cursor: pointer;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      transition: 0.2s;
-    }
-    .index-item-card:hover {
-      background: #eff6ff;
-      border-color: #3b82f6;
-      transform: translateX(4px);
     }
   </style>
 </head>
@@ -306,24 +373,52 @@
   <!-- Top Header -->
   <div class="hub-header">
     <div class="hub-title">
-      <h2><i class="fas fa-book-reader"></i> AK Learning Hub</h2>
-      <p>Videos, Smart Notes & Interactive Slide Decks</p>
+      <h2><i class="fas fa-book-open"></i> AK Kindle Study Hub</h2>
+      <p id="hubStudentSubtitle">E-Books, Smart Notes & Video Lectures</p>
     </div>
-<div class="header-actions">
+    <div class="header-actions">
       <a href="index.html" class="btn-header"><i class="fas fa-home"></i> Home</a>
     </div>
   </div>
 
   <div class="main-container">
 
-    <!-- TABS -->
+    <!-- Class Filter Bar -->
+    <div class="filter-bar">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <i class="fas fa-graduation-cap" style="color:#1e3a8a;"></i>
+        <strong style="font-size:13.5px;">Class Filter:</strong>
+        <select id="hubClassFilter" class="class-select" onchange="renderCards()">
+          <option value="ALL">All Classes</option>
+          <option value="Play">Play</option>
+          <option value="Nur">Nursery</option>
+          <option value="LKG">LKG</option>
+          <option value="UKG">UKG</option>
+          <option value="Class 1">Class 1</option>
+          <option value="Class 2">Class 2</option>
+          <option value="Class 3">Class 3</option>
+          <option value="Class 4">Class 4</option>
+          <option value="Class 5">Class 5</option>
+          <option value="Class 6">Class 6</option>
+          <option value="Class 7">Class 7</option>
+          <option value="Class 8">Class 8</option>
+          <option value="Class 9">Class 9</option>
+          <option value="Class 10">Class 10</option>
+          <option value="Class 11">Class 11</option>
+          <option value="Class 12">Class 12</option>
+        </select>
+      </div>
+      <span id="materialCountBadge" style="font-size:12px; font-weight:700; color:#64748b;">Syncing from Firebase...</span>
+    </div>
+
+    <!-- Category Tabs -->
     <div class="hub-tabs">
-      <button class="hub-tab-btn active" onclick="filterDisplay('all')"><i class="fas fa-th"></i> All Materials</button>
-      <button class="hub-tab-btn" onclick="filterDisplay('text')"><i class="fas fa-file-alt"></i> Notes & Articles</button>
-      <button class="hub-tab-btn" onclick="filterDisplay('video')"><i class="fab fa-youtube"></i> Video Lectures</button>
-      <button class="hub-tab-btn" onclick="filterDisplay('pdf')"><i class="fas fa-file-pdf"></i> PDF Guides</button>
-      <button class="hub-tab-btn" onclick="filterDisplay('ppt')"><i class="fas fa-file-powerpoint"></i> PPT Slides</button>
-      <button class="hub-tab-btn" onclick="filterDisplay('image')"><i class="fas fa-image"></i> Diagrams</button>
+      <button class="hub-tab-btn active" onclick="filterDisplay('all', this)"><i class="fas fa-th"></i> All</button>
+      <button class="hub-tab-btn" onclick="filterDisplay('text', this)"><i class="fas fa-book"></i> E-Book Notes</button>
+      <button class="hub-tab-btn" onclick="filterDisplay('video', this)"><i class="fab fa-youtube"></i> Videos</button>
+      <button class="hub-tab-btn" onclick="filterDisplay('pdf', this)"><i class="fas fa-file-pdf"></i> PDFs</button>
+      <button class="hub-tab-btn" onclick="filterDisplay('ppt', this)"><i class="fas fa-file-powerpoint"></i> PPTs</button>
+      <button class="hub-tab-btn" onclick="filterDisplay('image', this)"><i class="fas fa-image"></i> Diagrams</button>
     </div>
 
     <!-- LIST OF RESOURCES -->
@@ -331,75 +426,94 @@
 
   </div>
 
-  <!-- PREMIUM SMART VIEWER MODAL -->
+  <!-- KINDLE PAGE-TURNING READER MODAL -->
   <div id="viewerModal" class="viewer-modal">
-    <div class="premium-reader-wrapper" id="readerWrapperElem">
-      <div class="viewer-content theme-sepia" id="readerCardElement">
-        <!-- Background School Branding Watermark -->
-        <div class="reader-watermark">AK LEARNING POINT<br><span style="font-size:1.6rem;">ASSENT PUBLIC SCHOOL</span></div>
+    <div class="kindle-book-shell theme-sepia" id="readerCardElement">
 
-        <!-- Control Toolbar Header -->
-        <div class="viewer-header">
-          <div>
-            <h3 id="modalResourceTitle" style="color:var(--primary); margin:0;">Resource Viewer</h3>
-            <small id="modalResourceMeta" style="color:#64748b; font-weight:600; font-size:11.5px;"></small>
-          </div>
+      <!-- Top Kindle Toolbar -->
+      <div class="kindle-topbar">
+        <div class="kindle-book-title" id="modalResourceTitle">E-Book Reader</div>
 
-          <div class="reader-toolbar">
-            <!-- Brightness Slider -->
-            <span style="font-size:12px; font-weight:600;"><i class="fas fa-sun" style="color:#f59e0b;"></i></span>
-            <input type="range" min="50" max="115" value="100" style="width:65px;" oninput="applyReaderBrightness(this.value)" title="Brightness">
+        <div class="kindle-tools">
+          <!-- Font Size Controls -->
+          <button class="k-btn" onclick="changeBookFontSize(-2)" title="Smaller Text">A-</button>
+          <button class="k-btn" onclick="changeBookFontSize(2)" title="Larger Text">A+</button>
 
-            <!-- Reading Themes -->
-            <button class="reader-tool-btn" onclick="switchReaderTheme('day')" title="Day Light">☀️ Day</button>
-            <button class="reader-tool-btn" onclick="switchReaderTheme('sepia')" title="Eye-Care Sepia">📖 Sepia</button>
-            <button class="reader-tool-btn" onclick="switchReaderTheme('night')" title="Night Dark">🌙 Dark</button>
+          <!-- Brightness -->
+          <span style="font-size:11px;"><i class="fas fa-sun" style="color:#f59e0b;"></i></span>
+          <input type="range" min="55" max="115" value="100" style="width:52px;" oninput="applyReaderBrightness(this.value)" title="Brightness">
 
-            <!-- Fullscreen Mode -->
-            <button class="reader-tool-btn" onclick="toggleReaderFullScreen()" title="Full Screen"><i class="fas fa-expand"></i></button>
+          <!-- Reading Themes -->
+          <button class="k-btn" onclick="switchReaderTheme('day')" title="Day White">☀️</button>
+          <button class="k-btn" onclick="switchReaderTheme('sepia')" title="Kindle Sepia">📖</button>
+          <button class="k-btn" onclick="switchReaderTheme('night')" title="Night Vision">🌙</button>
 
-            <!-- Close Viewer -->
-            <button class="reader-tool-btn" style="background:#fee2e2; color:#dc2626; border-color:#fca5a5;" onclick="closeViewer()"><i class="fas fa-times"></i> Close</button>
-          </div>
+          <!-- Fullscreen -->
+          <button class="k-btn" onclick="toggleReaderFullScreen()" title="Full Screen"><i class="fas fa-expand"></i></button>
+
+          <!-- Close -->
+          <button class="k-btn" style="background:#dc2626; color:#fff; border-color:#dc2626;" onclick="closeViewer()"><i class="fas fa-times"></i></button>
         </div>
-
-        <!-- Scrollable Content Body -->
-        <div class="viewer-body" id="modalViewerBody"></div>
       </div>
+
+      <!-- Main Book Page Stage -->
+      <div class="kindle-stage" id="kindleStage">
+        <div class="reader-watermark">AK LEARNING POINT<br><span style="font-size:1.3rem;">DIGITAL LIBRARY</span></div>
+
+        <!-- Edge Tap Zones for Quick Page Flip -->
+        <div class="tap-zone-left" onclick="prevSlide()" title="Previous Page"></div>
+        <div class="tap-zone-right" onclick="nextSlide()" title="Next Page"></div>
+
+        <!-- Dynamic Page Leaf -->
+        <div class="kindle-page-leaf" id="modalViewerBody"></div>
+      </div>
+
+      <!-- Bottom Kindle Progress Footer -->
+      <div class="kindle-footer" id="kindleFooterBar">
+        <div class="kindle-progress-track">
+          <div class="kindle-progress-fill" id="kindleProgressFill" style="width: 10%;"></div>
+        </div>
+        <div class="kindle-nav-row">
+          <button class="k-btn" id="btnPrevPage" onclick="prevSlide()"><i class="fas fa-chevron-left"></i> Prev Page</button>
+          <span id="kindlePageCounter">Page 1 of 1 • 100%</span>
+          <button class="k-btn" id="btnNextPage" onclick="nextSlide()">Next Page <i class="fas fa-chevron-right"></i></button>
+        </div>
+      </div>
+
     </div>
   </div>
 
+  <!-- Unified Firestore API -->
+  <script src="js/api.js"></script>
+
   <script>
-    const STORAGE_KEY_1 = "sch_all_study_hub_data";
-    const STORAGE_KEY_2 = "ak_study_materials";
     let resources = [];
     let currentFilter = "all";
     let currentSlides = [];
     let currentSlideIdx = 0;
+    let currentBookMeta = "";
+    let bookFontSize = 18;
     let wakeLockSentinel = null;
+    let touchStartX = 0;
 
-    // 1. SCREEN WAKE LOCK ENGINE
+    // 1. SCREEN WAKE LOCK
     async function requestScreenWakeLock() {
       try {
         if ('wakeLock' in navigator) {
           wakeLockSentinel = await navigator.wakeLock.request('screen');
         }
-      } catch (err) {
-        console.warn("Wake Lock Warning:", err);
-      }
+      } catch (err) {}
     }
 
     function releaseScreenWakeLock() {
       if (wakeLockSentinel !== null) {
-        wakeLockSentinel.release().then(() => {
-          wakeLockSentinel = null;
-        }).catch(()=>{});
+        wakeLockSentinel.release().then(() => { wakeLockSentinel = null; }).catch(() => {});
       }
     }
 
-    // 2. FULLSCREEN CONTROLLER
+    // 2. FULLSCREEN, BRIGHTNESS, THEME & FONT SIZE
     function toggleReaderFullScreen() {
-      const elem = document.getElementById("readerWrapperElem");
+      const elem = document.getElementById("readerCardElement");
       if (!document.fullscreenElement) {
         if (elem.requestFullscreen) elem.requestFullscreen();
         else if (elem.webkitRequestFullscreen) elem.webkitRequestFullscreen();
@@ -408,12 +522,9 @@
       }
     }
 
-    // 3. BRIGHTNESS & THEME ENGINE
     function applyReaderBrightness(val) {
       const card = document.getElementById("readerCardElement");
-      if (card) {
-        card.style.filter = "brightness(" + val + "%)";
-      }
+      if (card) card.style.filter = "brightness(" + val + "%)";
     }
 
     function switchReaderTheme(theme) {
@@ -421,74 +532,144 @@
       if (!card) return;
       card.classList.remove("theme-day", "theme-sepia", "theme-night");
       card.classList.add("theme-" + theme);
+      localStorage.setItem("ak_kindle_theme", theme);
     }
 
-    // 4. LOAD & MERGE STUDY MATERIALS
-    window.onload = function() {
-      loadAllMaterials();
+    function changeBookFontSize(delta) {
+      bookFontSize = Math.min(28, Math.max(14, bookFontSize + delta));
+      const prose = document.querySelector(".book-prose");
+      if (prose) prose.style.fontSize = bookFontSize + "px";
+    }
+
+    // 3. TOUCH SWIPE & KEYBOARD PAGE TURN LISTENERS
+    document.addEventListener("keydown", function(e) {
+      const modal = document.getElementById("viewerModal");
+      if (modal && modal.style.display === "flex") {
+        if (e.key === "ArrowRight") nextSlide();
+        if (e.key === "ArrowLeft") prevSlide();
+        if (e.key === "Escape") closeViewer();
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", function() {
+      const savedTheme = localStorage.getItem("ak_kindle_theme") || "sepia";
+      switchReaderTheme(savedTheme);
+
+      const stage = document.getElementById("kindleStage");
+      if (stage) {
+        stage.addEventListener("touchstart", function(e) {
+          touchStartX = e.changedTouches[0].screenX;
+        }, { passive: true });
+
+        stage.addEventListener("touchend", function(e) {
+          let diff = e.changedTouches[0].screenX - touchStartX;
+          if (Math.abs(diff) > 45) {
+            if (diff < 0) nextSlide();
+            else prevSlide();
+          }
+        }, { passive: true });
+      }
+
+      // Auto-select logged-in student's class if available
+      if (typeof AuthManager !== "undefined" && AuthManager.init) {
+        AuthManager.init(function(user, activeProfile) {
+          if (activeProfile && activeProfile.className) {
+            const sel = document.getElementById("hubClassFilter");
+            if (sel) sel.value = activeProfile.className;
+            const sub = document.getElementById("hubStudentSubtitle");
+            if (sub) sub.innerText = "Showing Library for " + activeProfile.name + " (" + activeProfile.className + ")";
+            renderCards();
+          }
+        });
+      }
+
+      syncAndLoadMaterials();
+    });
+
+    // 4. LOAD MATERIALS FROM FIRESTORE + LOCAL CACHE
+    async function syncAndLoadMaterials() {
+      let localList = [];
+      try {
+        const r1 = JSON.parse(localStorage.getItem("ak_study_materials") || "[]");
+        const r2 = JSON.parse(localStorage.getItem("sch_all_study_hub_data") || "[]");
+        localList = [...r1, ...r2];
+      } catch (e) {}
+
+      normalizeAndStore(localList);
       renderCards();
-    };
 
-    function loadAllMaterials() {
-      let r1 = [];
-      let r2 = [];
-      try { r1 = JSON.parse(localStorage.getItem(STORAGE_KEY_1) || "[]"); } catch(e) {}
-      try { r2 = JSON.parse(localStorage.getItem(STORAGE_KEY_2) || "[]"); } catch(e) {}
+      if (typeof API !== "undefined" && API.get) {
+        try {
+          const res = await API.get("getMaterials");
+          if (res && Array.isArray(res.data) && res.data.length > 0) {
+            normalizeAndStore([...res.data, ...localList]);
+            renderCards();
+          }
+        } catch (err) {
+          console.warn("Firestore materials sync note:", err);
+        }
+      }
+    }
 
-      let normalizedR2 = r2.map(item => {
-        let normalizedType = (item.type || "text").toLowerCase();
-        return {
-          id: item.id || ("mat_" + Math.random()),
-          type: normalizedType,
+    function normalizeAndStore(rawList) {
+      const uniqueMap = {};
+      resources = [];
+      rawList.forEach(item => {
+        const idKey = (item.id || item.title || "").toString().trim();
+        if (!idKey || uniqueMap[idKey]) return;
+        uniqueMap[idKey] = true;
+        resources.push({
+          id: idKey,
+          type: (item.type || "text").toLowerCase(),
           className: item.className || "All Classes",
           subject: item.subject || "General",
           title: item.title || "Study Material",
           url: item.url || "",
-          rawText: item.content || item.desc || "",
-          createdDate: item.date || "Recent"
-        };
-      });
-
-      let combined = [...normalizedR2, ...r1];
-      let uniqueMap = {};
-      resources = [];
-      combined.forEach(item => {
-        let key = (item.id || item.title).toString().trim();
-        if (!uniqueMap[key]) {
-          uniqueMap[key] = true;
-          resources.push(item);
-        }
+          rawText: item.content || item.rawText || item.desc || "",
+          createdDate: item.date || item.createdDate || "Recent"
+        });
       });
     }
 
-    function filterDisplay(cat) {
+    function filterDisplay(cat, btnEl) {
       currentFilter = cat;
       document.querySelectorAll(".hub-tab-btn").forEach(btn => btn.classList.remove("active"));
-      event.currentTarget.classList.add("active");
+      if (btnEl) btnEl.classList.add("active");
       renderCards();
     }
 
     function renderCards() {
       const container = document.getElementById("resourceGridContainer");
+      const selectedClass = document.getElementById("hubClassFilter").value;
+      const badge = document.getElementById("materialCountBadge");
       container.innerHTML = "";
 
-      const filtered = resources.filter(r => (currentFilter === "all" || r.type === currentFilter));
+      const filtered = resources.filter(r => {
+        const matchType = (currentFilter === "all" || r.type === currentFilter);
+        const matchClass = (selectedClass === "ALL" || r.className === "All Classes" || r.className.toLowerCase() === selectedClass.toLowerCase());
+        return matchType && matchClass;
+      });
+
+      if (badge) badge.innerText = filtered.length + " Books / Materials";
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding:50px 20px; color:#94a3b8;">
-          <i class="fas fa-folder-open" style="font-size:42px; margin-bottom:12px;"></i>
-          <p>Is category me abhi koi study material nahi hai.</p>
+        container.innerHTML = `<div style="grid-column: 1/-1; text-align:center; padding:50px 20px; color:#64748b; background:#fff; border-radius:12px; border:1px dashed #cbd5e1;">
+          <i class="fas fa-book-open" style="font-size:38px; margin-bottom:10px; color:#94a3b8;"></i>
+          <p style="font-weight:700;">Is filter me abhi koi study material nahi hai.</p>
+          <small>Upar Class Filter ko "All Classes" karke baaki materials bhi dekh sakte hain.</small>
         </div>`;
         return;
       }
 
-      filtered.forEach(r => {
+      window.currentHubFiltered = filtered;
+
+      filtered.forEach((r, idx) => {
         let badgeClass = "badge-text";
-        let badgeText = "Notes & Quiz";
-        if (r.type === "video") { badgeClass = "badge-video"; badgeText = "Video Lecture"; }
-        if (r.type === "pdf") { badgeClass = "badge-pdf"; badgeText = "PDF Document"; }
-        if (r.type === "ppt") { badgeClass = "badge-ppt"; badgeText = "PPT Deck"; }
-        if (r.type === "image") { badgeClass = "badge-image"; badgeText = "Diagram"; }
+        let badgeText = "📖 Kindle E-Book";
+        if (r.type === "video") { badgeClass = "badge-video"; badgeText = "🎥 Video Lecture"; }
+        if (r.type === "pdf") { badgeClass = "badge-pdf"; badgeText = "📄 PDF Book"; }
+        if (r.type === "ppt") { badgeClass = "badge-ppt"; badgeText = "📊 PPT Slides"; }
+        if (r.type === "image") { badgeClass = "badge-image"; badgeText = "🖼️ Diagram"; }
 
         const card = document.createElement("div");
         card.className = "res-card";
@@ -499,45 +680,46 @@
             <div class="res-meta">${r.className} &bull; ${r.subject} &bull; ${r.createdDate}</div>
           </div>
           <div class="res-card-actions">
-            <button class="btn-open" onclick='openResourceViewer(${JSON.stringify(r)})'><i class="fas fa-book-reader"></i> Open in Smart Reader</button>
+            <button class="btn-open" onclick="openResourceByIndex(${idx})"><i class="fas fa-book-reader"></i> Read Now</button>
           </div>
         `;
         container.appendChild(card);
       });
     }
 
-    // OPEN SMART READER CONTROLLER
-    function openResourceViewer(r) {
+    // 5. OPEN KINDLE READER
+    function openResourceByIndex(idx) {
+      const r = window.currentHubFiltered[idx];
+      if (!r) return;
+
       const modal = document.getElementById("viewerModal");
       const title = document.getElementById("modalResourceTitle");
-      const meta = document.getElementById("modalResourceMeta");
       const body = document.getElementById("modalViewerBody");
-      
+      const footer = document.getElementById("kindleFooterBar");
+
       title.innerText = r.title;
-      meta.innerText = r.className + " • " + r.subject + " (" + (r.type ? r.type.toUpperCase() : "NOTES") + ")";
+      currentBookMeta = r.className + " • " + r.subject;
       body.innerHTML = "";
 
       requestScreenWakeLock();
 
       if (r.type === "video") {
+        footer.style.display = "none";
         let videoId = extractYouTubeID(r.url);
-        body.innerHTML = `<iframe style="width:100%; height:100%; min-height:450px; border:none; border-radius:8px;" src="https://www.youtube.com/embed/${videoId}?autoplay=1" allowfullscreen></iframe>`;
-      } 
-      else if (r.type === "pdf" || r.type === "ppt") {
-        let viewUrl = r.url;
-        if (viewUrl.includes("drive.google.com")) {
-          viewUrl = viewUrl.replace("/view", "/preview");
-        } else {
-          viewUrl = "https://docs.google.com/viewer?url=" + encodeURIComponent(r.url) + "&embedded=true";
-        }
-        body.innerHTML = `<iframe style="width:100%; height:100%; min-height:480px; border:none; border-radius:8px;" src="${viewUrl}"></iframe>`;
-      } 
-      else if (r.type === "image") {
-        body.innerHTML = `<div style="text-align:center; padding:20px; overflow-y:auto;"><img src="${r.url}" style="max-width:100%; border-radius:8px; box-shadow:0 4px 15px rgba(0,0,0,0.15);"></div>`;
-      }
-      else {
-        processSmartTextToSlides(r.rawText || r.content || "");
-        renderCurrentSlide();
+        body.innerHTML = `<iframe style="width:100%; height:100%; border:none; border-radius:8px;" src="https://www.youtube.com/embed/${videoId}?autoplay=1" allowfullscreen></iframe>`;
+      } else if (r.type === "pdf" || r.type === "ppt") {
+        footer.style.display = "none";
+        let viewUrl = r.url.includes("drive.google.com")
+          ? r.url.replace("/view", "/preview")
+          : "https://docs.google.com/viewer?url=" + encodeURIComponent(r.url) + "&embedded=true";
+        body.innerHTML = `<iframe style="width:100%; height:100%; border:none; border-radius:8px;" src="${viewUrl}"></iframe>`;
+      } else if (r.type === "image") {
+        footer.style.display = "none";
+        body.innerHTML = `<div style="text-align:center; margin:auto;"><img src="${r.url}" style="max-width:100%; max-height:76vh; border-radius:8px; box-shadow:0 4px 15px rgba(0,0,0,0.2);"></div>`;
+      } else {
+        footer.style.display = "flex";
+        paginateTextIntoKindleBook(r.rawText || "");
+        renderCurrentSlide("none");
       }
 
       modal.style.display = "flex";
@@ -545,32 +727,24 @@
 
     function closeViewer() {
       releaseScreenWakeLock();
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(()=>{});
-      }
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       document.getElementById("viewerModal").style.display = "none";
       document.getElementById("modalViewerBody").innerHTML = "";
     }
 
     function extractYouTubeID(url) {
-      let regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
-      let match = url.match(regExp);
-      return (match && match[2].length == 11) ? match[2] : url;
+      let match = String(url).match(/^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/);
+      return (match && match[2].length === 11) ? match[2] : url;
     }
 
-    function goToSlide(targetIdx) {
-      if (targetIdx >= 0 && targetIdx < currentSlides.length) {
-        currentSlideIdx = targetIdx;
-        renderCurrentSlide();
-      }
-    }
-
-    function processSmartTextToSlides(raw) {
+    // 6. AUTOMATIC KINDLE PAGINATION ENGINE (Splits long notes into crisp book pages)
+    function paginateTextIntoKindleBook(raw) {
       currentSlides = [];
       currentSlideIdx = 0;
 
+      const maxCharsPerPage = window.innerWidth < 600 ? 680 : 1050;
       let rawChunks = raw.split(/\n\s*---\s*\n/);
-      let parsedSlides = [];
+      let bookPages = [];
       let topicsIndex = [];
 
       rawChunks.forEach((chunk, index) => {
@@ -593,123 +767,152 @@
             }
           });
 
-          parsedSlides.push({
+          bookPages.push({
             type: "quiz",
-            title: qText.substring(0, 45) + (qText.length > 45 ? "..." : ""),
+            title: qText.substring(0, 42) + (qText.length > 42 ? "..." : ""),
             question: qText,
             options: options,
             correctAns: correctAns
           });
         } else {
-          let lines = text.split("\n").map(l => l.trim()).filter(l => l);
-          let detectedTitle = lines[0] ? lines[0].replace(/^[#*\-0-9\.\s]+/, "") : ("Topic " + (index + 1));
-          if (detectedTitle.length > 50) detectedTitle = detectedTitle.substring(0, 50) + "...";
+          // Auto-split long text paragraphs cleanly into book pages
+          let paragraphs = text.split(/\n+/);
+          let firstLineTitle = paragraphs[0] ? paragraphs[0].replace(/^[#*\-0-9\.\s]+/, "").substring(0, 45) : ("Section " + (index + 1));
+          let pageBuffer = "";
+          let subPageNum = 1;
 
-          parsedSlides.push({
-            type: "content",
-            title: detectedTitle,
-            content: text
+          paragraphs.forEach(para => {
+            if ((pageBuffer.length + para.length) > maxCharsPerPage && pageBuffer.trim().length > 0) {
+              bookPages.push({
+                type: "content",
+                title: subPageNum === 1 ? firstLineTitle : (firstLineTitle + " (Contd.)"),
+                content: pageBuffer.trim()
+              });
+              pageBuffer = para + "\n\n";
+              subPageNum++;
+            } else {
+              pageBuffer += para + "\n\n";
+            }
           });
+
+          if (pageBuffer.trim().length > 0) {
+            bookPages.push({
+              type: "content",
+              title: subPageNum === 1 ? firstLineTitle : (firstLineTitle + " (Contd.)"),
+              content: pageBuffer.trim()
+            });
+          }
         }
       });
 
-      if (parsedSlides.length > 1) {
-        parsedSlides.forEach((s, idx) => {
-          let label = s.type === "quiz" ? "📝 Practice Quiz: " + s.title : "📖 " + s.title;
-          topicsIndex.push({
-            label: label,
-            targetIndex: idx + 1
-          });
+      if (bookPages.length > 2) {
+        bookPages.forEach((s, idx) => {
+          if (!s.title.includes("(Contd.)")) {
+            let label = s.type === "quiz" ? "📝 Self-Check: " + s.title : "📖 " + s.title;
+            topicsIndex.push({ label: label, targetIndex: idx + 1 });
+          }
         });
 
-        currentSlides.push({
-          type: "toc",
-          title: "Table of Contents",
-          topics: topicsIndex
-        });
+        if (topicsIndex.length > 1) {
+          currentSlides.push({
+            type: "toc",
+            title: "Contents",
+            topics: topicsIndex
+          });
+        }
       }
 
-      currentSlides = currentSlides.concat(parsedSlides);
+      currentSlides = currentSlides.concat(bookPages);
     }
 
-    function renderCurrentSlide() {
-      const body = document.getElementById("modalViewerBody");
-      if (currentSlides.length === 0) return;
+    function goToSlide(targetIdx) {
+      if (targetIdx >= 0 && targetIdx < currentSlides.length) {
+        const dir = targetIdx > currentSlideIdx ? "next" : "prev";
+        currentSlideIdx = targetIdx;
+        renderCurrentSlide(dir);
+      }
+    }
+
+    function renderCurrentSlide(turnDirection) {
+      const leaf = document.getElementById("modalViewerBody");
+      if (!leaf || currentSlides.length === 0) return;
+
+      // Apply 3D Page Turn Animation
+      leaf.classList.remove("anim-turn-next", "anim-turn-prev");
+      void leaf.offsetWidth; // trigger reflow
+      if (turnDirection === "next") leaf.classList.add("anim-turn-next");
+      if (turnDirection === "prev") leaf.classList.add("anim-turn-prev");
 
       const slide = currentSlides[currentSlideIdx];
-      let innerHTML = "";
+      const total = currentSlides.length;
+      const pct = Math.round(((currentSlideIdx + 1) / total) * 100);
+
+      // Update Footer Progress
+      const fill = document.getElementById("kindleProgressFill");
+      const counter = document.getElementById("kindlePageCounter");
+      const btnPrev = document.getElementById("btnPrevPage");
+      const btnNext = document.getElementById("btnNextPage");
+      if (fill) fill.style.width = pct + "%";
+      if (counter) counter.innerText = `Page ${currentSlideIdx + 1} of ${total} • ${pct}% Read`;
+      if (btnPrev) btnPrev.disabled = (currentSlideIdx === 0);
+      if (btnNext) btnNext.disabled = (currentSlideIdx === total - 1);
 
       if (slide.type === "toc") {
-        let tocListHtml = slide.topics.map(t => {
-          return `
-            <div class="index-item-card" onclick="goToSlide(${t.targetIndex})">
-              <span style="font-weight:600; color:#1e293b; font-size:14.5px;">${t.label}</span>
-              <span style="color:#2563eb; font-weight:bold; font-size:12.5px;">Slide ${t.targetIndex + 1} <i class="fas fa-arrow-right" style="margin-left:4px;"></i></span>
-            </div>
-          `;
-        }).join("");
+        let tocListHtml = slide.topics.map(t => `
+          <div class="index-item-card" onclick="goToSlide(${t.targetIndex})">
+            <span style="font-weight:700; font-size:14px;">${t.label}</span>
+            <span style="color:#d97706; font-weight:800; font-size:12px;">p. ${t.targetIndex + 1}</span>
+          </div>
+        `).join("");
 
-        innerHTML = `
-          <div class="slide-box">
-            <div class="slide-type-tag"><i class="fas fa-list-ol"></i> Table of Contents (Slide 1 of ${currentSlides.length})</div>
-            <h3 style="margin-bottom:8px; color:#1e3a8a;">Chapter Topics & Outline</h3>
-            <p style="font-size:13px; color:#64748b; margin-bottom:15px;">Niche kisi bhi topic par click karke direct us slide par jump karein:</p>
-            <div style="max-height:360px; overflow-y:auto; padding-right:5px;">${tocListHtml}</div>
+        leaf.innerHTML = `
+          <div>
+            <div class="book-chapter-header"><span>${currentBookMeta}</span><span>TABLE OF CONTENTS</span></div>
+            <h3 style="margin-bottom:10px; font-family:Georgia, serif;">Chapters & Topics</h3>
+            <div>${tocListHtml}</div>
           </div>
         `;
-      } 
-      else if (slide.type === "content") {
-        innerHTML = `
-          <div class="slide-box">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <div class="slide-type-tag"><i class="fas fa-book-open"></i> Slide Notes (${currentSlideIdx + 1} of ${currentSlides.length})</div>
-              ${currentSlides[0].type === "toc" ? `<button onclick="goToSlide(0)" style="background:#e0e7ff; color:#3730a3; border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;"><i class="fas fa-th-list"></i> Contents Index</button>` : ""}
+      } else if (slide.type === "content") {
+        leaf.innerHTML = `
+          <div style="display:flex; flex-direction:column; height:100%;">
+            <div class="book-chapter-header">
+              <span>${currentBookMeta}</span>
+              ${currentSlides[0].type === "toc" ? `<button class="k-btn" onclick="goToSlide(0)"><i class="fas fa-list"></i> Index</button>` : `<span>${slide.title}</span>`}
             </div>
-            <div class="slide-body-text">${slide.content}</div>
+            <div class="book-prose" style="font-size:${bookFontSize}px;">${slide.content}</div>
           </div>
         `;
-      } 
-      else if (slide.type === "quiz") {
+      } else if (slide.type === "quiz") {
         let optsHtml = slide.options.map(opt => {
           let optLetter = opt.charAt(0).toUpperCase();
           return `<div class="quiz-option" onclick="verifySlideQuiz(this, '${optLetter}', '${slide.correctAns}')">${opt}</div>`;
         }).join("");
 
-        innerHTML = `
-          <div class="slide-box">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-              <div class="slide-type-tag" style="color:#d97706;"><i class="fas fa-question-circle"></i> Quick Practice Slide (${currentSlideIdx + 1} of ${currentSlides.length})</div>
-              ${currentSlides[0].type === "toc" ? `<button onclick="goToSlide(0)" style="background:#e0e7ff; color:#3730a3; border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;"><i class="fas fa-th-list"></i> Contents Index</button>` : ""}
+        leaf.innerHTML = `
+          <div>
+            <div class="book-chapter-header">
+              <span style="color:#d97706;"><i class="fas fa-question-circle"></i> QUICK PRACTICE CHECK</span>
+              ${currentSlides[0].type === "toc" ? `<button class="k-btn" onclick="goToSlide(0)"><i class="fas fa-list"></i> Index</button>` : ""}
             </div>
-            <h3 style="margin-bottom:15px; color:#1e293b;">${slide.question}</h3>
+            <h3 style="margin-bottom:14px; font-family:Georgia, serif; line-height:1.5;">${slide.question}</h3>
             <div>${optsHtml}</div>
-            <div id="quizResultMsg" style="margin-top:12px; font-weight:600;"></div>
+            <div id="quizResultMsg" style="margin-top:12px; font-weight:700;"></div>
           </div>
         `;
       }
-
-      innerHTML += `
-        <div class="slide-controls">
-          <button class="btn-slide-nav" onclick="prevSlide()" ${currentSlideIdx === 0 ? "disabled" : ""}><i class="fas fa-arrow-left"></i> Previous</button>
-          <span style="font-weight:600; color:#64748b; font-size:13px;">Slide ${currentSlideIdx + 1} of ${currentSlides.length}</span>
-          <button class="btn-slide-nav" onclick="nextSlide()" ${currentSlideIdx === currentSlides.length - 1 ? "disabled" : ""}>Next <i class="fas fa-arrow-right"></i></button>
-        </div>
-      `;
-
-      body.innerHTML = innerHTML;
     }
 
     function prevSlide() {
       if (currentSlideIdx > 0) {
         currentSlideIdx--;
-        renderCurrentSlide();
+        renderCurrentSlide("prev");
       }
     }
 
     function nextSlide() {
       if (currentSlideIdx < currentSlides.length - 1) {
         currentSlideIdx++;
-        renderCurrentSlide();
+        renderCurrentSlide("next");
       }
     }
 
@@ -717,7 +920,7 @@
       const msg = document.getElementById("quizResultMsg");
       if (selected === correct) {
         el.className = "quiz-option correct";
-        msg.innerHTML = "<span style='color:#16a34a;'><i class='fas fa-check-circle'></i> Bilkul Sahi Jawab! Excellent.</span>";
+        msg.innerHTML = "<span style='color:#16a34a;'><i class='fas fa-check-circle'></i> Bilkul Sahi Jawab!</span>";
       } else {
         el.className = "quiz-option wrong";
         msg.innerHTML = "<span style='color:#dc2626;'><i class='fas fa-times-circle'></i> Galat Jawab! Sahi Answer: Option " + correct + "</span>";
