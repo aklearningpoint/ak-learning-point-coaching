@@ -10,6 +10,11 @@
   <!-- PowerPoint Generator Library -->
   <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 
+  <!-- Firebase Core, Auth & Firestore SDKs (Required for js/api.js) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+
   <style>
     body { background: #f1f5f9; margin: 0; padding-bottom: 40px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
     .teacher-container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
@@ -94,6 +99,13 @@
           <label style="font-weight:700; font-size:12px;">Class:</label>
           <select id="filterClass" class="input-ctrl" onchange="filterAvailableQuizzes()">
             <option value="ALL">-- All Classes --</option>
+            <option value="Play">Play</option>
+            <option value="Nur">Nursery</option>
+            <option value="LKG">LKG</option>
+            <option value="UKG">UKG</option>
+            <option value="Class 1">Class 1</option>
+            <option value="Class 2">Class 2</option>
+            <option value="Class 3">Class 3</option>
             <option value="Class 4">Class 4</option>
             <option value="Class 5">Class 5</option>
             <option value="Class 6">Class 6</option>
@@ -101,6 +113,7 @@
             <option value="Class 8">Class 8</option>
             <option value="Class 9">Class 9</option>
             <option value="Class 10">Class 10</option>
+            <option value="Class 11">Class 11</option>
             <option value="Class 12">Class 12</option>
           </select>
         </div>
@@ -108,12 +121,13 @@
           <label style="font-weight:700; font-size:12px;">Subject:</label>
           <select id="filterSubject" class="input-ctrl" onchange="filterAvailableQuizzes()">
             <option value="ALL">-- All Subjects --</option>
-            <option value="Mathematics">Mathematics</option>
-            <option value="Math">Math</option>
+            <option value="Math">Math / Mathematics</option>
             <option value="Science">Science</option>
             <option value="English">English</option>
             <option value="S.St">Social Science (S.St)</option>
             <option value="Hindi">Hindi</option>
+            <option value="G.K">G.K</option>
+            <option value="Computer">Computer</option>
           </select>
         </div>
       </div>
@@ -122,7 +136,7 @@
     <div class="panel-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
         <h3 style="margin:0; color:#0f172a;"><i class="fa fa-list-alt"></i> Available Quizzes</h3>
-        <span id="quizCountText" style="font-size:12px; color:#64748b; font-weight:700;">Loading quizzes...</span>
+        <span id="quizCountText" style="font-size:12px; color:#64748b; font-weight:700;">Loading quizzes from Firebase...</span>
       </div>
       <div id="quizListContainer"></div>
     </div>
@@ -152,7 +166,7 @@
     </div>
   </div>
 
-  <!-- Scripts -->
+  <!-- Unified Firestore API -->
   <script src="js/api.js"></script>
 
   <script>
@@ -161,12 +175,8 @@
     var currentVerifyIndex = 0;
     var isAnswerRevealed = false;
 
-    // Direct Sheet 0=A, 1=B, 2=C, 3=D Logic
-   // Direct Sheet/App 0=A, 1=B, 2=C, 3=D Logic
-    function getCleanCorrectKey(q, optA, optB, optC, optD) {
+    function getCleanCorrectKey(q) {
       var keys = ["A", "B", "C", "D"];
-      
-      // Sabse pehle q.correctAnswer check karein (jo console me dikha)
       var val = (q.correctAnswer !== undefined && q.correctAnswer !== null) ? q.correctAnswer :
                 (q.Correct_Option !== undefined && q.Correct_Option !== null) ? q.Correct_Option :
                 (q.correct_option !== undefined && q.correct_option !== null) ? q.correct_option :
@@ -194,9 +204,9 @@
       var selectedSub = filterSubElem ? filterSubElem.value : "ALL";
 
       var filtered = allQuizzesCache.filter(function(q) {
-        var c = q.className || q.class_tag || q.class || "";
-        var s = q.subject || "";
-        var matchCls = (selectedClass === "ALL") || (c.toLowerCase().includes(selectedClass.toLowerCase()));
+        var c = String(q.className || q.class_tag || q.class || "").trim();
+        var s = String(q.subject || "").trim();
+        var matchCls = (selectedClass === "ALL") || (c.toLowerCase() === selectedClass.toLowerCase());
         var matchSub = (selectedSub === "ALL") || (s.toLowerCase().includes(selectedSub.toLowerCase()));
         return matchCls && matchSub;
       });
@@ -213,15 +223,17 @@
 
       var html = "";
       filtered.forEach(function(q, idx) {
-        var qCount = q.questions ? q.questions.length : (q.totalQuestions || "50");
+        var qCount = Array.isArray(q.questions) ? q.questions.length : 0;
         var quizTitle = q.title || q.quiz_title || "Objective Test";
         var cls = q.className || q.class_tag || "General";
         var sub = q.subject || "All Subjects";
+        var board = q.board || "CBSE";
 
         html += '<div class="quiz-card">' +
           '<div>' +
             '<div style="font-weight:800; font-size:15px; color:#0f172a; margin-bottom:4px;">' + quizTitle + '</div>' +
-            '<div style="display:flex; gap:6px; align-items:center;">' +
+            '<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">' +
+              '<span class="badge" style="background:#e0e7ff; color:#3730a3;">' + board + '</span>' +
               '<span class="badge" style="background:#dbeafe; color:#1e40af;">' + cls + '</span>' +
               '<span class="badge" style="background:#fef3c7; color:#92400e;">' + sub + '</span>' +
               '<span class="badge">' + qCount + ' Questions</span>' +
@@ -241,31 +253,28 @@
     async function syncAndLoadQuizzes() {
       allQuizzesCache = [];
 
-      // 1. Direct Local Storage Lookup
+      // 1. Instant local cache load while Firestore syncs
       try {
-        var keys = ["ak_quizzes_cache", "ak_coaching_quizzes", "ak_teacher_quizzes", "sch_quizzes"];
-        for (var k = 0; k < keys.length; k++) {
-          var stored = localStorage.getItem(keys[k]);
-          if (stored) {
-            var parsed = JSON.parse(stored);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              allQuizzesCache = parsed;
-              break;
-            }
+        var stored = localStorage.getItem("ak_teacher_quizzes");
+        if (stored) {
+          var parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            allQuizzesCache = parsed;
+            filterAvailableQuizzes();
           }
         }
-      } catch(e) {}
+      } catch (e) {}
 
-      // 2. Fetch via API if available
+      // 2. Live sync directly from Firestore via unified API
       if (typeof API !== "undefined" && API.get) {
         try {
-          var res = await API.get("getLiveQuizzes");
-          if (!res || !res.data) res = await API.get("getAllQuizzes");
-          if (res && res.data && Array.isArray(res.data) && res.data.length > 0) {
+          var res = await API.get("getQuizzes", { allStatus: "true" });
+          if (res && Array.isArray(res.data)) {
             allQuizzesCache = res.data;
-            localStorage.setItem("ak_quizzes_cache", JSON.stringify(res.data));
           }
-        } catch(err) {}
+        } catch (err) {
+          console.warn("Firestore quiz sync error:", err);
+        }
       }
 
       filterAvailableQuizzes();
@@ -276,24 +285,13 @@
     });
 
     // PREVIEW PLAYER
-    async function startInAppVerification(idx) {
+    function startInAppVerification(idx) {
       var quiz = window.currentFilteredQuizzes[idx];
       if (!quiz) return;
 
       var questions = quiz.questions;
-      if (!questions || !Array.isArray(questions) || questions.length === 0) {
-        var qId = quiz.quiz_id || quiz.id;
-        if (typeof API !== "undefined" && API.get && qId) {
-          try {
-            var qRes = await API.get("getQuestionsByQuizId", { quiz_id: qId });
-            if (!qRes || !qRes.data) qRes = await API.get("getQuestions", { quizId: qId });
-            if (qRes && qRes.data) questions = qRes.data;
-          } catch(e) {}
-        }
-      }
-
-      if (!questions || questions.length === 0) {
-        alert("Is quiz ke questions load nahi ho sake.");
+      if (!Array.isArray(questions) || questions.length === 0) {
+        alert("Is quiz ke questions abhi saved nahi hain.");
         return;
       }
 
@@ -319,7 +317,7 @@
       var optC = q.Opt_C || q.optC || q.optionC || q.option3 || (q.options ? q.options[2] : "") || "";
       var optD = q.Opt_D || q.optD || q.optionD || q.option4 || (q.options ? q.options[3] : "") || "";
 
-      var correct = getCleanCorrectKey(q, optA, optB, optC, optD);
+      var correct = getCleanCorrectKey(q);
       var correctText = (correct === "A" ? optA : correct === "B" ? optB : correct === "C" ? optC : optD);
 
       var stage = document.getElementById("slideStage");
@@ -378,19 +376,10 @@
       }
     }
 
-    async function exportSingleQuizAsPPT(index) {
+    function exportSingleQuizAsPPT(index) {
       var quiz = window.currentFilteredQuizzes[index];
       if (!quiz) return;
-      var questions = quiz.questions;
-      if (!questions || questions.length === 0) {
-        var qId = quiz.quiz_id || quiz.id;
-        if (typeof API !== "undefined" && API.get && qId) {
-          var qRes = await API.get("getQuestionsByQuizId", { quiz_id: qId });
-          if (!qRes || !qRes.data) qRes = await API.get("getQuestions", { quizId: qId });
-          if (qRes && qRes.data) questions = qRes.data;
-        }
-      }
-      executePptxDownload((quiz.title || "Quiz"), questions || []);
+      executePptxDownload((quiz.title || "Quiz"), quiz.questions || []);
     }
 
     // PPTX GENERATOR ENGINE
@@ -399,7 +388,7 @@
         alert("PowerPoint library load nahi hui hai! Kripya internet connection check karein.");
         return;
       }
-      if (!questionsList || questionsList.length === 0) {
+      if (!Array.isArray(questionsList) || questionsList.length === 0) {
         alert("Export karne ke liye questions nahi mile!");
         return;
       }
@@ -423,7 +412,7 @@
         var optC = q.Opt_C || q.optC || q.optionC || q.option3 || (q.options ? q.options[2] : "") || "";
         var optD = q.Opt_D || q.optD || q.optionD || q.option4 || (q.options ? q.options[3] : "") || "";
 
-        var correct = getCleanCorrectKey(q, optA, optB, optC, optD);
+        var correct = getCleanCorrectKey(q);
         var correctText = (correct === "A" ? optA : correct === "B" ? optB : correct === "C" ? optC : optD);
         var explanation = q.Explanation || q.explanation || "";
 
