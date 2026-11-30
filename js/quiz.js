@@ -156,7 +156,7 @@ function loadQuizListing(subject) {
 
   renderQuizCardsView(matchedQuizzes);
 
-  // Background Cloud Sync
+  // Live Firestore Sync
   if (typeof API !== "undefined" && API.get) {
     API.get("getQuizzes", { board: selectedBoard, className: selectedClass, subject: selectedSubject })
       .then(function(res) {
@@ -175,8 +175,7 @@ function loadQuizListing(subject) {
               map[cq.id || cq.title] = cq;
             }
           }
-          var combined = Object.values(map);
-          renderQuizCardsView(combined);
+          renderQuizCardsView(Object.values(map));
         }
       })
       .catch(function(e) {});
@@ -247,16 +246,13 @@ function renderQuizCardsView(quizzes) {
     '</div></div>';
 }
 
-// WhatsApp Share with Live App Link & APK Download
+// WhatsApp Share with Direct Live Web/PWA Quiz Link
 function shareQuizWhatsAppByIndex(idx) {
   var q = window.activeLoadedQuizzes[idx];
-  
-  // Safe base URL calculation
   var origin = window.location.origin;
   var path = window.location.pathname;
-  var basePath = path.substring(0, path.lastIndexOf("/") + 1);
-  var appDownloadUrl = origin + basePath + "assets/app.apk";
-  var quizLink = origin + path + "?quizId=" + encodeURIComponent(q.id);
+  var portalUrl = origin + path;
+  var quizLink = portalUrl + "?quizId=" + encodeURIComponent(q.id);
 
   var text = encodeURIComponent(
     "🎯 *AK Learning Point Coaching - Test Alert!*\n\n" +
@@ -265,7 +261,7 @@ function shareQuizWhatsAppByIndex(idx) {
     "📚 *Subject:* " + q.subject + "\n" +
     "⏱️ *Duration:* " + (q.timerType === "full" ? q.timerValue + " Minutes" : "Standard") + "\n\n" +
     "👉 *Test Shuru Karne Ke Liye Yahan Click Karein:*\n" + quizLink + "\n\n" +
-    "📲 *Fast & Fullscreen Test Ke Liye App Download Karein:*\n" + appDownloadUrl + "\n\n" +
+    "📲 *Web App & Study Portal:*\n" + portalUrl + "\n\n" +
     "⚠️ *Note:* Ek student sirf ek hi baar test de sakta hai!"
   );
   window.open("https://api.whatsapp.com/send?text=" + text, "_blank");
@@ -280,6 +276,14 @@ function openQuizEntryModalByIndex(idx) {
 
   var negText = (currentQuiz.negativeMarking > 0) ? "-" + currentQuiz.negativeMarking + " per wrong answer" : "None";
 
+  // Pre-fill active student profile if logged in
+  var preName = "";
+  var preMob = "";
+  if (typeof AuthManager !== "undefined" && AuthManager.activeProfile) {
+    preName = AuthManager.activeProfile.name || "";
+    preMob = AuthManager.activeProfile.mobile || "";
+  }
+
   var html = '<div class="modal-overlay" style="display:flex;">' +
     '<div class="modal-card">' +
     '<div class="modal-header">' +
@@ -293,14 +297,14 @@ function openQuizEntryModalByIndex(idx) {
     '<form onsubmit="handleStartQuiz(event)">' +
     '<div class="form-group">' +
     '<label>Student Full Name</label>' +
-    '<input type="text" id="qzStudentName" required placeholder="Aapka pura naam">' +
+    '<input type="text" id="qzStudentName" value="' + preName + '" required placeholder="Aapka pura naam">' +
     '</div>' +
     '<div class="form-group">' +
     '<label>WhatsApp Number (Only 1 Attempt Allowed)</label>' +
-    '<input type="tel" id="qzMobile" required pattern="[0-9]{10}" placeholder="10-digit number">' +
+    '<input type="tel" id="qzMobile" value="' + preMob + '" required pattern="[0-9]{10}" placeholder="10-digit number">' +
     '</div>' +
     (currentQuiz.isRewarding ? '<div class="form-group"><label>🎁 Rewarding Passkey</label><input type="text" id="qzPasskey" required placeholder="Enter passkey given by teacher"></div>' : '') +
-    '<button type="submit" class="btn-primary">Enter Exam Hall</button>' +
+    '<button type="submit" id="btnEnterExamHall" class="btn-primary">Enter Exam Hall</button>' +
     '</form>' +
     '<div style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px; display:flex; justify-content:space-between;">' +
     '<button class="nav-pill-btn nav-back-btn" onclick="loadQuizListing(\'' + selectedSubject + '\')"><i class="fas fa-arrow-left"></i> Back</button>' +
@@ -312,12 +316,20 @@ function openQuizEntryModalByIndex(idx) {
   if (dv) dv.innerHTML = html;
 }
 
-function handleStartQuiz(e) {
+async function handleStartQuiz(e) {
   e.preventDefault();
   var name = document.getElementById("qzStudentName").value.trim();
   var mob = document.getElementById("qzMobile").value.trim();
 
-  // 1-Time Attempt Check (Teacher Testing Mode Bypass)
+  if (currentQuiz.isRewarding) {
+    var inputKey = document.getElementById("qzPasskey").value.trim();
+    if (inputKey !== String(currentQuiz.passkey).trim()) {
+      alert("Galat Passkey! Teacher dwara diya gaya sahi code bharein.");
+      return;
+    }
+  }
+
+  // 1-Time Attempt Check (Local + Firestore Cloud Check)
   if (!isTeacherTestingMode) {
     var previousAttempts = getQuizStorageData("ak_student_attempts", []);
     for (var i = 0; i < previousAttempts.length; i++) {
@@ -326,13 +338,32 @@ function handleStartQuiz(e) {
         return;
       }
     }
-  }
 
-  if (currentQuiz.isRewarding) {
-    var inputKey = document.getElementById("qzPasskey").value.trim();
-    if (inputKey !== String(currentQuiz.passkey).trim()) {
-      alert("Galat Passkey! Teacher dwara diya gaya sahi code bharein.");
-      return;
+    var enterBtn = document.getElementById("btnEnterExamHall");
+    if (enterBtn) {
+      enterBtn.disabled = true;
+      enterBtn.innerText = "Verifying Attempt...";
+    }
+
+    if (typeof API !== "undefined" && API.get) {
+      try {
+        var cloudRes = await API.get("getLeaderboard", { quizId: currentQuiz.id });
+        if (cloudRes && Array.isArray(cloudRes.data)) {
+          var alreadyDone = cloudRes.data.some(function(a) {
+            return String(a.mobile || a.Mobile || "").trim() === mob;
+          });
+          if (alreadyDone) {
+            if (enterBtn) { enterBtn.disabled = false; enterBtn.innerText = "Enter Exam Hall"; }
+            alert("⚠️ Aap yeh quiz pehle hi de chuke hain! Har student sirf ek baar test de sakta hai.");
+            return;
+          }
+        }
+      } catch (err) {}
+    }
+
+    if (enterBtn) {
+      enterBtn.disabled = false;
+      enterBtn.innerText = "Enter Exam Hall";
     }
   }
 
@@ -471,7 +502,7 @@ function nextQuestion() {
   }
 }
 
-// 5. Solid Submit Engine
+// 5. Solid Submit Engine (Direct Firestore Sync)
 async function submitQuiz(e) {
   if (e && e.preventDefault) e.preventDefault();
 
@@ -506,6 +537,7 @@ async function submitQuiz(e) {
   try {
     var studentName = (currentQuiz && currentQuiz.participantName) ? currentQuiz.participantName.trim() : "Student";
     var studentMobile = (currentQuiz && currentQuiz.participantMobile) ? currentQuiz.participantMobile.trim() : "N/A";
+    var userEmail = (typeof auth !== "undefined" && auth && auth.currentUser) ? auth.currentUser.email : "";
 
     var questions = (currentQuiz && currentQuiz.questions) ? currentQuiz.questions : [];
     var totalQ = questions.length;
@@ -539,6 +571,7 @@ async function submitQuiz(e) {
       name: studentName,
       studentName: studentName,
       mobile: studentMobile,
+      email: userEmail,
       correctCount: correctCount,
       wrongCount: wrongCount,
       deduction: deduction,
@@ -550,29 +583,21 @@ async function submitQuiz(e) {
       timestamp: nowTime
     };
 
-    // Save to Local Storage (Always unshift to Index 0)
+    // Save to Local Storage (Index 0 = Latest)
     var allAttempts = getQuizStorageData("ak_student_attempts", []);
     allAttempts.unshift(attemptRecord);
     setQuizStorageData("ak_student_attempts", allAttempts);
     setQuizStorageData("ak_quiz_results", allAttempts);
 
-    // Active session pointer for instant ScoreCard image generation
     window.lastSubmittedAttempt = attemptRecord;
 
-    // Cloud / Sheet Sync
-    var cloudSynced = false;
+    // Direct Firestore Sync
     if (typeof API !== "undefined" && API.post) {
       try {
         await API.post("submitQuizAttempt", attemptRecord);
-        cloudSynced = true;
-      } catch (postErr) {}
-    }
-
-    if (!cloudSynced && typeof SchoolDB !== "undefined" && typeof SchoolDB.pushToGoogleSheet === "function") {
-      try {
-        await SchoolDB.pushToGoogleSheet("QuizResults", allAttempts);
-        cloudSynced = true;
-      } catch (dbErr) {}
+      } catch (postErr) {
+        console.warn("Firestore attempt sync error:", postErr);
+      }
     }
 
     if (window.SecurityShield && typeof window.SecurityShield.deactivate === "function") {
@@ -660,19 +685,14 @@ function renderScorecardView(netScore, totalMarks, pct, correct, wrong, deductio
 }
 
 function shareResultWhatsApp(score, total, pct) {
-  var origin = window.location.origin;
-  var path = window.location.pathname;
-  var basePath = path.substring(0, path.lastIndexOf("/") + 1);
-  var appDownloadUrl = origin + basePath + "assets/app.apk";
-  var liveUrl = origin + path;
+  var liveUrl = window.location.origin + window.location.pathname;
 
   var text = encodeURIComponent(
     "🏆 *AK Learning Point Coaching - Scorecard*\n" +
     "👤 Student: " + ((currentQuiz && currentQuiz.participantName) || "Student") + "\n" +
     "📝 Test: " + ((currentQuiz && currentQuiz.title) || "Practice Test") + "\n" +
     "🎯 Score: " + score + "/" + total + " (" + pct + "% Accuracy)\n\n" +
-    "👉 Practice Link: " + liveUrl + "\n\n" +
-    "📲 *Download Official Android App:*\n" + appDownloadUrl
+    "👉 Practice & Install App:\n" + liveUrl
   );
   window.open("https://api.whatsapp.com/send?text=" + text, "_blank");
 }
@@ -757,14 +777,14 @@ window.submitQuizNow = function(e) {
   submitQuiz(e);
 };
 
-// 7. Precise Scorecard Image Generator (Fixes the 5 vs 18 Scorecard Bug)
+// 7. Precise Scorecard Image Generator
 function downloadScoreCardAsImage() {
   var target = window.lastSubmittedAttempt;
   
   if (!target) {
     var attempts = getQuizStorageData("ak_student_attempts", []);
     if (attempts.length > 0) {
-      target = attempts[0]; // Latest attempt is always at Index 0
+      target = attempts[0];
     }
   }
 
@@ -782,16 +802,13 @@ function downloadScoreCardAsImage() {
   canvas.height = 520;
   var ctx = canvas.getContext("2d");
 
-  // Background
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, 800, 520);
 
-  // Outer Border & Card
   ctx.lineWidth = 6;
   ctx.strokeStyle = "#1e3a8a";
   ctx.strokeRect(15, 15, 770, 490);
 
-  // Header Bar
   ctx.fillStyle = "#1e3a8a";
   ctx.fillRect(20, 20, 760, 85);
 
@@ -804,7 +821,6 @@ function downloadScoreCardAsImage() {
   ctx.fillStyle = "#93c5fd";
   ctx.fillText("Official Examination Score Card & Certificate", 400, 84);
 
-  // Quiz Title Box
   ctx.fillStyle = "#f8fafc";
   ctx.fillRect(40, 125, 720, 45);
   ctx.lineWidth = 1;
@@ -816,7 +832,6 @@ function downloadScoreCardAsImage() {
   ctx.textAlign = "center";
   ctx.fillText("Quiz: " + quizTitle, 400, 153);
 
-  // Left Details
   ctx.textAlign = "left";
   ctx.fillStyle = "#475569";
   ctx.font = "15px Arial, sans-serif";
@@ -833,7 +848,6 @@ function downloadScoreCardAsImage() {
   ctx.fillStyle = "#16a34a";
   ctx.fillText("Verified & Submitted", 190, 330);
 
-  // Score Box
   ctx.fillStyle = "#eff6ff";
   ctx.fillRect(480, 195, 270, 150);
   ctx.lineWidth = 2;
@@ -853,7 +867,6 @@ function downloadScoreCardAsImage() {
   ctx.font = "bold 18px Arial, sans-serif";
   ctx.fillText("Accuracy: " + percentage + "%", 615, 315);
 
-  // Footer
   ctx.strokeStyle = "#e2e8f0";
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -870,7 +883,6 @@ function downloadScoreCardAsImage() {
   ctx.font = "bold 13px Arial, sans-serif";
   ctx.fillText("aklearningpoint.github.io", 400, 445);
 
-  // Direct PNG Download
   var imgURI = canvas.toDataURL("image/png");
   var dlLink = document.createElement("a");
   dlLink.download = (studentName.replace(/\s+/g, "_") || "ScoreCard") + "_Result.png";
