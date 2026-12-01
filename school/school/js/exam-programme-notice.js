@@ -1,0 +1,355 @@
+// =========================================================================
+// ASSENT PUBLIC SCHOOL - STANDALONE EXAM PROGRAMME & 2-IN-1 A4 NOTICE ENGINE
+// File: school/js/exam-programme-notice.js
+// =========================================================================
+
+(function() {
+  var DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  var DEFAULT_SCHEDULES = {
+    "Term-I": [
+      { time: "09:00 to 11:00", ukg: "Oral Hindi", primary: "English" },
+      { time: "09:00 to 11:00", ukg: "Oral English & Evs", primary: "Hindi" },
+      { time: "09:00 to 11:00", ukg: "Math", primary: "Math" },
+      { time: "09:00 to 11:00", ukg: "English", primary: "Social Studies" },
+      { time: "09:00 to 11:00", ukg: "Hindi", primary: "Science" }
+    ],
+    "Term-II": [
+      { time: "09:00 to 11:00", ukg: "Oral Hindi", primary: "English" },
+      { time: "09:00 to 11:00", ukg: "Oral English & Evs", primary: "Hindi" },
+      { time: "09:00 to 11:00", ukg: "Math", primary: "Math" },
+      { time: "09:00 to 11:00", ukg: "English", primary: "Social Studies" },
+      { time: "09:00 to 11:00", ukg: "Hindi", primary: "Science" },
+      { time: "09:00 to 11:00", ukg: "Drawing", primary: "Drawing" }
+    ],
+    "Term-III": [
+      { time: "09:00 to 11:00", ukg: "Oral Hindi", primary: "English" },
+      { time: "09:00 to 11:00", ukg: "Oral English & Evs", primary: "Hindi" },
+      { time: "09:00 to 11:00", ukg: "Math", primary: "Math" },
+      { time: "09:00 to 11:00", ukg: "English", primary: "Social Studies" },
+      { time: "09:00 to 11:00", ukg: "Hindi", primary: "Science" },
+      { time: "09:00 to 11:00", ukg: "Drawing", primary: "Drawing" }
+    ]
+  };
+
+  function formatDDMMYYYY(isoDate) {
+    if (!isoDate) return "";
+    var parts = isoDate.split("-");
+    if (parts.length !== 3) return isoDate;
+    return parts[2] + "/" + parts[1] + "/" + parts[0];
+  }
+
+  function getDayNameFromISO(isoDate) {
+    if (!isoDate) return "";
+    var parts = isoDate.split("-");
+    if (parts.length !== 3) return "";
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return DAY_NAMES[d.getDay()] || "";
+  }
+
+  function addSchoolDays(startIso, offsetDays) {
+    var parts = startIso.split("-");
+    var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    var added = 0;
+    while (added < offsetDays) {
+      d.setDate(d.getDate() + 1);
+      if (d.getDay() !== 0) { // Skip Sunday automatically
+        added++;
+      }
+    }
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, "0");
+    var dd = String(d.getDate()).padStart(2, "0");
+    return yyyy + "-" + mm + "-" + dd;
+  }
+
+  function getSavedNoticeConfig() {
+    try {
+      var raw = localStorage.getItem("aps_official_exam_notice");
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return {
+      session: "2026 - 27",
+      term: "Term-I",
+      startDate: "2026-08-18",
+      feeLastDate: "2026-08-12",
+      feeUkg: "150",
+      feePrimary: "200",
+      directorName: "Govind Kumar Thakur",
+      directorMobile: "7739400300",
+      rows: JSON.parse(JSON.stringify(DEFAULT_SCHEDULES["Term-I"]))
+    };
+  }
+
+  var state = getSavedNoticeConfig();
+
+  function renderOfficialExamNoticeBuilder() {
+    var host = document.getElementById("officialExamNoticeBuilderHost");
+    if (!host) return;
+
+    var isDrawingTerm = (state.term === "Term-II" || state.term === "Term-III");
+
+    var tableRowsHtml = "";
+    state.rows.forEach(function(r, idx) {
+      var rowIsoDate = r.date || addSchoolDays(state.startDate, idx);
+      var dayLabel = getDayNameFromISO(rowIsoDate);
+
+      tableRowsHtml += '<tr style="border-bottom:1px solid #cbd5e1;">' +
+        '<td style="padding:6px; font-weight:700; text-align:center;">Day ' + (idx + 1) + '</td>' +
+        '<td style="padding:6px;"><input type="date" value="' + rowIsoDate + '" onchange="ExamNoticeModule.updateRow(' + idx + ', \'date\', this.value)" style="padding:5px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">' +
+        '<div style="font-size:11px; color:#1e40af; font-weight:700; margin-top:2px;">' + dayLabel + '</div></td>' +
+        '<td style="padding:6px;"><input type="text" value="' + (r.time || '09:00 to 11:00') + '" onchange="ExamNoticeModule.updateRow(' + idx + ', \'time\', this.value)" style="width:115px; padding:5px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;"></td>' +
+        '<td style="padding:6px;"><input type="text" value="' + (r.ukg || '') + '" onchange="ExamNoticeModule.updateRow(' + idx + ', \'ukg\', this.value)" style="width:100%; min-width:120px; padding:5px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;"></td>' +
+        '<td style="padding:6px;"><input type="text" value="' + (r.primary || '') + '" onchange="ExamNoticeModule.updateRow(' + idx + ', \'primary\', this.value)" style="width:100%; min-width:120px; padding:5px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;"></td>' +
+        '</tr>';
+    });
+
+    host.innerHTML = '<div style="background:#ffffff; border:2px solid #d97706; border-radius:12px; padding:16px; margin-bottom:20px; box-shadow:0 4px 12px rgba(0,0,0,0.06);">' +
+      '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">' +
+      '<div>' +
+      '<h3 style="margin:0; color:#0f172a; font-size:1.1rem;"><i class="fa fa-print" style="color:#d97706;"></i> Official Exam Programme & 2-in-1 A4 Notice Generator</h3>' +
+      '<small style="color:#64748b;">Assent Public School • Ek A4 page par 2 notices partition ke saath print honge</small>' +
+      '</div>' +
+      '<span style="background:' + (isDrawingTerm ? '#dcfce7' : '#e0f2fe') + '; color:' + (isDrawingTerm ? '#15803d' : '#0369a1') + '; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:800;">' +
+      (isDrawingTerm ? '✓ Drawing Subject Added (6 Days)' : '5 Days Schedule (No Drawing in Term-I)') +
+      '</span>' +
+      '</div>' +
+
+      // Top Controls Grid
+      '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; margin-bottom:12px;">' +
+      '<div><label style="font-size:12px; font-weight:700;">Select Term:</label>' +
+      '<select id="enTermSelect" onchange="ExamNoticeModule.changeTerm(this.value)" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700;">' +
+      '<option value="Term-I"' + (state.term === 'Term-I' ? ' selected' : '') + '>Term-I Examination</option>' +
+      '<option value="Term-II"' + (state.term === 'Term-II' ? ' selected' : '') + '>Term-II (+ Drawing)</option>' +
+      '<option value="Term-III"' + (state.term === 'Term-III' ? ' selected' : '') + '>Term-III / Annual (+ Drawing)</option>' +
+      '</select></div>' +
+
+      '<div><label style="font-size:12px; font-weight:700;">Session:</label>' +
+      '<input type="text" value="' + state.session + '" onchange="ExamNoticeModule.updateMeta(\'session\', this.value)" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px;"></div>' +
+
+      '<div><label style="font-size:12px; font-weight:700;">Exam Start Date:</label>' +
+      '<input type="date" value="' + state.startDate + '" onchange="ExamNoticeModule.changeStartDate(this.value)" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px;"></div>' +
+
+      '<div><label style="font-size:12px; font-weight:700;">Fee Deposit Last Date:</label>' +
+      '<input type="date" value="' + state.feeLastDate + '" onchange="ExamNoticeModule.updateMeta(\'feeLastDate\', this.value)" style="width:100%; padding:7px; border:1px solid #cbd5e1; border-radius:6px;"></div>' +
+      '</div>' +
+
+      // Editable Exam Fees Row
+      '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; background:#fefce8; border:1px solid #fde047; padding:10px; border-radius:8px; margin-bottom:14px;">' +
+      '<div><label style="font-size:12px; font-weight:700; color:#854d0e;">Exam Fee (Play to U.K.G) ₹:</label>' +
+      '<input type="number" value="' + state.feeUkg + '" onchange="ExamNoticeModule.updateMeta(\'feeUkg\', this.value)" style="width:100%; padding:6px; border:1px solid #eab308; border-radius:6px; font-weight:700;"></div>' +
+
+      '<div><label style="font-size:12px; font-weight:700; color:#854d0e;">Exam Fee (One to Five) ₹:</label>' +
+      '<input type="number" value="' + state.feePrimary + '" onchange="ExamNoticeModule.updateMeta(\'feePrimary\', this.value)" style="width:100%; padding:6px; border:1px solid #eab308; border-radius:6px; font-weight:700;"></div>' +
+
+      '<div><label style="font-size:12px; font-weight:700; color:#854d0e;">Director Name:</label>' +
+      '<input type="text" value="' + state.directorName + '" onchange="ExamNoticeModule.updateMeta(\'directorName\', this.value)" style="width:100%; padding:6px; border:1px solid #eab308; border-radius:6px;"></div>' +
+
+      '<div><label style="font-size:12px; font-weight:700; color:#854d0e;">Director Mobile:</label>' +
+      '<input type="text" value="' + state.directorMobile + '" onchange="ExamNoticeModule.updateMeta(\'directorMobile\', this.value)" style="width:100%; padding:6px; border:1px solid #eab308; border-radius:6px;"></div>' +
+      '</div>' +
+
+      // Editable Programme Table
+      '<div style="overflow-x:auto; border:1px solid #cbd5e1; border-radius:8px; margin-bottom:14px;">' +
+      '<table style="width:100%; border-collapse:collapse; font-size:13px;">' +
+      '<thead><tr style="background:#0f172a; color:white;">' +
+      '<th style="padding:8px;">Day</th>' +
+      '<th style="padding:8px;">Exam Date & Day</th>' +
+      '<th style="padding:8px;">Time</th>' +
+      '<th style="padding:8px;">Play to UKG Subject</th>' +
+      '<th style="padding:8px;">Class I to V Subject</th>' +
+      '</tr></thead>' +
+      '<tbody>' + tableRowsHtml + '</tbody>' +
+      '</table>' +
+      '</div>' +
+
+      // Action Buttons
+      '<div style="display:flex; gap:10px; flex-wrap:wrap;">' +
+      '<button type="button" onclick="ExamNoticeModule.saveAndSyncNotice()" style="background:#16a34a; color:white; border:none; padding:10px 16px; border-radius:8px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><i class="fa fa-save"></i> Save & Publish to Student Portal</button>' +
+      '<button type="button" onclick="ExamNoticeModule.printTwoPerA4()" style="background:#0f172a; color:#fbbf24; border:none; padding:10px 18px; border-radius:8px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><i class="fa fa-print"></i> Print 2-in-1 A4 Notice Sheet</button>' +
+      '</div>' +
+      '</div>';
+  }
+
+  function buildSingleNoticePrintHTML() {
+    var startFormatted = formatDDMMYYYY(state.startDate);
+    var startDay = getDayNameFromISO(state.startDate);
+    var lastDateFormatted = formatDDMMYYYY(state.feeLastDate);
+    var shortSession = state.session.replace(/\s+/g, "");
+
+    var dateHeaders = "";
+    var timeCells = "";
+    var ukgCells = "";
+    var primaryCells = "";
+
+    state.rows.forEach(function(r, idx) {
+      var dIso = r.date || addSchoolDays(state.startDate, idx);
+      var dStr = formatDDMMYYYY(dIso);
+      var dayStr = getDayNameFromISO(dIso);
+
+      dateHeaders += '<th>' + dStr + '<br><span style="font-weight:normal;">' + dayStr + '</span></th>';
+      timeCells += '<td>' + (r.time || '09:00 to 11:00') + '</td>';
+      ukgCells += '<td>' + (r.ukg || '') + '</td>';
+      primaryCells += '<td>' + (r.primary || '') + '</td>';
+    });
+
+    return '<div class="notice-card">' +
+      '<div class="school-header">' +
+        '<h1>ASSENT PUBLIC SCHOOL</h1>' +
+        '<div class="sub-loc">(Singhiya Khurd, Samastipur, Bihar)</div>' +
+        '<div class="term-pill">' + state.term + ' Examination ' + state.session + ' Notice</div>' +
+      '</div>' +
+
+      '<div class="notice-body">' +
+        '<strong>Dear Parents,</strong><br>' +
+        'It is brought to your kind notice that as per the academic calendar the school will conduct ' + state.term + ' examination ' + shortSession +
+        ' from <strong>' + startFormatted + ' (' + startDay + ')</strong>. Preparations are in full swing to ensure smooth execution. ' +
+        'Students can contact teacher for highlighted topic. All the teachers are directed to provide topic keeping syllabus in mind prescribed for the Examination.' +
+      '</div>' +
+
+      '<div class="prog-title">PROGRAMME</div>' +
+
+      '<table class="prog-table">' +
+        '<tr><th style="width:13%;">Date</th>' + dateHeaders + '</tr>' +
+        '<tr><th>Time</th>' + timeCells + '</tr>' +
+        '<tr><th>Play to<br>UKG</th>' + ukgCells + '</tr>' +
+        '<tr><th>I to V</th>' + primaryCells + '</tr>' +
+      '</table>' +
+
+      '<div class="fee-line">' +
+        'Examination Fee – Play to U.K.G – ' + state.feeUkg + '/-, One to Five – ' + state.feePrimary +
+      '</div>' +
+
+      '<div class="hindi-note">' +
+        'नोट - अभिभावकों से अनुरोध है कि अपने बच्चों का बकाया शुल्क दिनांक ' + lastDateFormatted + ' तक जमा करके प्रवेश पत्र ले लें, अन्यथा बच्चों को परीक्षा में सम्मिलित नहीं किया जाएगा।' +
+      '</div>' +
+
+      '<div class="sign-footer">' +
+        '<div class="dir-box">' +
+          '<strong>Director</strong><br>' +
+          '<strong>' + state.directorName + '</strong><br>' +
+          '<span>(' + state.directorMobile + ')</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  window.ExamNoticeModule = {
+    init: function() {
+      // Ensure dates exist on initial rows
+      state.rows.forEach(function(r, idx) {
+        if (!r.date) r.date = addSchoolDays(state.startDate, idx);
+      });
+      renderOfficialExamNoticeBuilder();
+    },
+
+    changeTerm: function(newTerm) {
+      state.term = newTerm;
+      var template = DEFAULT_SCHEDULES[newTerm] || DEFAULT_SCHEDULES["Term-I"];
+      state.rows = template.map(function(item, idx) {
+        return {
+          date: addSchoolDays(state.startDate, idx),
+          time: item.time,
+          ukg: item.ukg,
+          primary: item.primary
+        };
+      });
+      renderOfficialExamNoticeBuilder();
+    },
+
+    changeStartDate: function(newStart) {
+      if (!newStart) return;
+      state.startDate = newStart;
+      state.rows.forEach(function(r, idx) {
+        r.date = addSchoolDays(newStart, idx);
+      });
+      renderOfficialExamNoticeBuilder();
+    },
+
+    updateMeta: function(key, val) {
+      state[key] = val;
+    },
+
+    updateRow: function(idx, field, val) {
+      if (state.rows[idx]) {
+        state.rows[idx][field] = val;
+        if (field === "date") renderOfficialExamNoticeBuilder();
+      }
+    },
+
+    saveAndSyncNotice: function() {
+      try {
+        localStorage.setItem("aps_official_exam_notice", JSON.stringify(state));
+        var marqueeMsg = state.term + " Examination " + state.session + " starts from " + formatDDMMYYYY(state.startDate) +
+          " (" + getDayNameFromISO(state.startDate) + "). Exam Fee: Play-UKG ₹" + state.feeUkg + ", Class I-V ₹" + state.feePrimary +
+          ". Deposit dues before " + formatDDMMYYYY(state.feeLastDate) + ".";
+        localStorage.setItem("ak_school_notice_marquee", marqueeMsg);
+
+        if (typeof CLOUD_SYNC_URL !== "undefined" && CLOUD_SYNC_URL) {
+          fetch(CLOUD_SYNC_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "saveExamNotice",
+              noticeData: state,
+              marqueeText: marqueeMsg
+            })
+          }).catch(function() {});
+        }
+        alert("Official Exam Programme save ho gaya aur Student Portal par update kar diya gaya!");
+      } catch (e) {
+        alert("Saved locally.");
+      }
+    },
+
+    printTwoPerA4: function() {
+      localStorage.setItem("aps_official_exam_notice", JSON.stringify(state));
+      var singleCard = buildSingleNoticePrintHTML();
+      var win = window.open("", "_blank");
+      if (!win) {
+        alert("Popup blocked! Kripya browser me popup allow karein.");
+        return;
+      }
+
+      win.document.write(
+        '<!DOCTYPE html><html><head><title>Assent Public School - ' + state.term + ' Notice (2-in-1 A4)</title>' +
+        '<style>' +
+        '@page { size: A4 portrait; margin: 6mm 8mm; }' +
+        '* { box-sizing: border-box; }' +
+        'body { margin: 0; padding: 0; font-family: "Times New Roman", Times, serif; color: #000; background: #fff; }' +
+        '.a4-sheet { width: 100%; height: 282mm; display: flex; flex-direction: column; justify-content: space-between; }' +
+        '.notice-slot { height: 135mm; padding: 4mm 5mm; border: 1px solid #cbd5e1; display: flex; flex-direction: column; justify-content: space-between; }' +
+        '.cut-line { text-align: center; font-size: 9pt; color: #475569; border-top: 1.5px dashed #334155; line-height: 0.1em; margin: 2mm 0; }' +
+        '.cut-line span { background: #fff; padding: 0 8px; }' +
+        '.school-header { text-align: center; }' +
+        '.school-header h1 { margin: 0; font-size: 19pt; font-weight: 900; letter-spacing: 0.5px; font-family: Arial, sans-serif; }' +
+        '.sub-loc { font-size: 9.5pt; font-weight: bold; margin-top: 1px; }' +
+        '.term-pill { display: inline-block; background: #111; color: #fff; font-family: Arial, sans-serif; font-size: 9.5pt; font-weight: bold; padding: 2px 12px; margin-top: 3px; }' +
+        '.notice-body { font-size: 9.5pt; line-height: 1.32; text-align: justify; margin: 4px 0; }' +
+        '.prog-title { text-align: center; font-weight: 900; font-size: 10.5pt; text-decoration: underline; font-family: Arial, sans-serif; margin: 2px 0 4px 0; }' +
+        '.prog-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; text-align: center; font-family: Arial, sans-serif; }' +
+        '.prog-table th, .prog-table td { border: 1.2px solid #000; padding: 3px 2px; }' +
+        '.prog-table th { background: #f1f5f9; font-weight: bold; }' +
+        '.fee-line { font-size: 9.5pt; font-weight: 900; font-family: Arial, sans-serif; margin-top: 5px; }' +
+        '.hindi-note { font-size: 9pt; line-height: 1.3; margin-top: 3px; font-weight: 600; }' +
+        '.sign-footer { display: flex; justify-content: flex-end; margin-top: 6px; }' +
+        '.dir-box { text-align: center; font-size: 9.5pt; font-family: Arial, sans-serif; line-height: 1.25; }' +
+        '@media print { .notice-slot { border: none; } }' +
+        '</style></head><body>' +
+        '<div class="a4-sheet">' +
+          '<div class="notice-slot">' + singleCard + '</div>' +
+          '<div class="cut-line"><span>✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ✂</span></div>' +
+          '<div class="notice-slot">' + singleCard + '</div>' +
+        '</div>' +
+        '<script>window.onload = function() { window.print(); };<\/script>' +
+        '</body></html>'
+      );
+      win.document.close();
+    }
+  };
+
+  window.addEventListener("DOMContentLoaded", function() {
+    ExamNoticeModule.init();
+  });
+})();
