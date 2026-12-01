@@ -1,6 +1,6 @@
 // =========================================================================
 // ASSENT PUBLIC SCHOOL - STANDALONE EXAM PROGRAMME, PDF & 2-IN-1 A4 NOTICE
-// File: school/exam-programme-notice.js (Zero Left-Crop A4 PDF Capture)
+// File: school/exam-programme-notice.js (Clean Underline & Exact 2-in-1 Fit)
 // =========================================================================
 
 (function() {
@@ -188,45 +188,47 @@
       var dStr = formatDDMMYYYY(dIso);
       var dayStr = getDayNameFromISO(dIso);
 
-      dateHeaders += '<th style="border:1.5px solid #000; padding:4px 2px; background:#f1f5f9; font-weight:bold; font-size:12px; line-height:1.2;">' + dStr + '<br><span style="font-weight:600;">' + dayStr + '</span></th>';
-      timeCells += '<td style="border:1.5px solid #000; padding:4px 2px; font-weight:600; font-size:11.5px;">' + (r.time || '09:00 to 11:00') + '</td>';
-      ukgCells += '<td style="border:1.5px solid #000; padding:4px 2px; font-weight:700; font-size:12px;">' + (r.ukg || '') + '</td>';
-      primaryCells += '<td style="border:1.5px solid #000; padding:4px 2px; font-weight:700; font-size:12px;">' + (r.primary || '') + '</td>';
+      dateHeaders += '<th style="border:1.5px solid #000; padding:3px 2px; background:#f1f5f9; font-weight:bold; font-size:11.5px; line-height:1.18;">' + dStr + '<br><span style="font-weight:600;">' + dayStr + '</span></th>';
+      timeCells += '<td style="border:1.5px solid #000; padding:3px 2px; font-weight:600; font-size:11px;">' + (r.time || '09:00 to 11:00') + '</td>';
+      ukgCells += '<td style="border:1.5px solid #000; padding:3px 2px; font-weight:700; font-size:11.5px;">' + (r.ukg || '') + '</td>';
+      primaryCells += '<td style="border:1.5px solid #000; padding:3px 2px; font-weight:700; font-size:11.5px;">' + (r.primary || '') + '</td>';
     });
 
-    return '<div style="width:100%; height:492px; padding:6px 8px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; color:#000; background:#fff; overflow:hidden;">' +
+    return '<div style="width:100%; height:474px; padding:4px 8px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; color:#000; background:#fff; overflow:hidden;">' +
       '<div style="text-align:center;">' +
-        '<div style="margin:0; font-size:25px; font-weight:900; letter-spacing:0.5px; font-family:Arial, sans-serif; color:#000; line-height:1.1;">ASSENT PUBLIC SCHOOL</div>' +
-        '<div style="font-size:13px; font-weight:bold; margin-top:2px; font-family:\'Times New Roman\', serif; color:#000;">(Singhiya Khurd, Samastipur, Bihar)</div>' +
-        '<div style="display:inline-block; background:#111; color:#fff; font-family:Arial, sans-serif; font-size:12.5px; font-weight:bold; padding:3px 16px; margin-top:4px;">' + state.term + ' Examination ' + state.session + ' Notice</div>' +
+        '<div style="margin:0; font-size:24px; font-weight:900; letter-spacing:0.5px; font-family:Arial, sans-serif; color:#000; line-height:1.1;">ASSENT PUBLIC SCHOOL</div>' +
+        '<div style="font-size:12.5px; font-weight:bold; margin-top:2px; font-family:\'Times New Roman\', serif; color:#000;">(Singhiya Khurd, Samastipur, Bihar)</div>' +
+        '<div style="display:inline-block; background:#111; color:#fff; font-family:Arial, sans-serif; font-size:12px; font-weight:bold; padding:3px 16px; margin-top:4px;">' + state.term + ' Examination ' + state.session + ' Notice</div>' +
       '</div>' +
 
-      '<div style="font-size:13px; line-height:1.34; text-align:justify; margin:3px 0; font-family:\'Times New Roman\', serif; color:#000;">' +
+      '<div style="font-size:12.5px; line-height:1.3; text-align:justify; margin:3px 0; font-family:\'Times New Roman\', serif; color:#000;">' +
         '<strong>Dear Parents,</strong><br>' +
         'It is brought to your kind notice that as per the academic calendar the school will conduct ' + state.term + ' examination ' + shortSession +
         ' from <strong>' + startFormatted + ' (' + startDay + ')</strong>. Preparations are in full swing to ensure smooth execution. ' +
         'Students can contact teacher for highlighted topic. All the teachers are directed to provide topic keeping syllabus in mind prescribed for the Examination.' +
       '</div>' +
 
-      '<div style="text-align:center; font-weight:900; font-size:14px; text-decoration:underline; font-family:Arial, sans-serif; margin:2px 0; color:#000;">PROGRAMME</div>' +
+      '<div style="text-align:center; margin:2px 0 3px 0;">' +
+        '<span style="font-weight:900; font-size:13.5px; font-family:Arial, sans-serif; color:#000; border-bottom:2px solid #000; padding-bottom:2px; display:inline-block; line-height:1.1;">PROGRAMME</span>' +
+      '</div>' +
 
       '<table style="width:100%; border-collapse:collapse; text-align:center; font-family:Arial, sans-serif; color:#000;">' +
-        '<tr><th style="width:12%; border:1.5px solid #000; padding:4px 2px; background:#f1f5f9; font-size:12px;">Date</th>' + dateHeaders + '</tr>' +
-        '<tr><th style="border:1.5px solid #000; padding:4px 2px; background:#f1f5f9; font-size:12px;">Time</th>' + timeCells + '</tr>' +
-        '<tr><th style="border:1.5px solid #000; padding:4px 2px; background:#f1f5f9; font-size:12px; line-height:1.15;">Play to<br>UKG</th>' + ukgCells + '</tr>' +
-        '<tr><th style="border:1.5px solid #000; padding:4px 2px; background:#f1f5f9; font-size:12px;">I to V</th>' + primaryCells + '</tr>' +
+        '<tr><th style="width:12%; border:1.5px solid #000; padding:3px 2px; background:#f1f5f9; font-size:11.5px;">Date</th>' + dateHeaders + '</tr>' +
+        '<tr><th style="border:1.5px solid #000; padding:3px 2px; background:#f1f5f9; font-size:11.5px;">Time</th>' + timeCells + '</tr>' +
+        '<tr><th style="border:1.5px solid #000; padding:3px 2px; background:#f1f5f9; font-size:11.5px; line-height:1.15;">Play to<br>UKG</th>' + ukgCells + '</tr>' +
+        '<tr><th style="border:1.5px solid #000; padding:3px 2px; background:#f1f5f9; font-size:11.5px;">I to V</th>' + primaryCells + '</tr>' +
       '</table>' +
 
-      '<div style="font-size:13px; font-weight:900; font-family:Arial, sans-serif; margin-top:4px; color:#000;">' +
+      '<div style="font-size:12.5px; font-weight:900; font-family:Arial, sans-serif; margin-top:3px; color:#000;">' +
         'Examination Fee – Play to U.K.G – ' + state.feeUkg + '/-, One to Five – ' + state.feePrimary +
       '</div>' +
 
-      '<div style="font-size:12.5px; line-height:1.3; margin-top:2px; font-weight:700; font-family:Arial, sans-serif; color:#000;">' +
+      '<div style="font-size:12px; line-height:1.28; margin-top:2px; font-weight:700; font-family:Arial, sans-serif; color:#000;">' +
         'नोट - अभिभावकों से अनुरोध है कि अपने बच्चों का बकाया शुल्क दिनांक ' + lastDateFormatted + ' तक जमा करके प्रवेश पत्र ले लें, अन्यथा बच्चों को परीक्षा में सम्मिलित नहीं किया जाएगा।' +
       '</div>' +
 
-      '<div style="display:flex; justify-content:flex-end; margin-top:4px;">' +
-        '<div style="text-align:center; font-size:13px; font-family:Arial, sans-serif; line-height:1.25; color:#000;">' +
+      '<div style="display:flex; justify-content:flex-end; margin-top:2px;">' +
+        '<div style="text-align:center; font-size:12.5px; font-family:Arial, sans-serif; line-height:1.22; color:#000;">' +
           '<strong>Director</strong><br>' +
           '<strong>' + state.directorName + '</strong><br>' +
           '<strong>(' + state.directorMobile + ')</strong>' +
@@ -235,13 +237,15 @@
     '</div>';
   }
 
-  // Exact Top-Left Aligned 740px x 1050px A4 Canvas Layout (Zero Left Cut)
+  // Exact Top-Left Aligned 740px x 1030px A4 Canvas Layout (Clean Cut Line & Both Directors Visible)
   function buildFullDualA4SheetHTML() {
     var singleCard = buildSingleNoticeCardHTML();
-    return '<div id="a4PdfCaptureRoot" style="width:740px; height:1050px; padding:12px 14px; background:#ffffff; color:#000000; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box; margin:0; position:relative; left:0; top:0;">' +
+    return '<div id="a4PdfCaptureRoot" style="width:740px; height:1030px; padding:10px 14px; background:#ffffff; color:#000000; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box; margin:0; position:relative; left:0; top:0;">' +
       singleCard +
-      '<div style="width:100%; text-align:center; font-size:11px; font-family:Arial, sans-serif; font-weight:700; color:#334155; border-top:2px dashed #1e293b; line-height:0.1em; margin:8px 0;">' +
-        '<span style="background:#ffffff; padding:0 10px;">- - - - - - - - - - - - - CUT HERE - - - - - - - - - - - - -</span>' +
+      '<div style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; margin:6px 0;">' +
+        '<div style="flex:1; border-top:1.5px dashed #1e293b;"></div>' +
+        '<span style="font-size:10.5px; font-family:Arial, sans-serif; font-weight:700; color:#334155; letter-spacing:1px;">CUT HERE</span>' +
+        '<div style="flex:1; border-top:1.5px dashed #1e293b;"></div>' +
       '</div>' +
       singleCard +
     '</div>';
@@ -339,7 +343,7 @@
       overlay.style.top = "0";
       overlay.style.left = "0";
       overlay.style.width = "740px";
-      overlay.style.height = "1050px";
+      overlay.style.height = "1030px";
       overlay.style.margin = "0";
       overlay.style.padding = "0";
       overlay.style.background = "#ffffff";
@@ -362,7 +366,7 @@
             x: 0,
             y: 0,
             width: 740,
-            height: 1050,
+            height: 1030,
             windowWidth: 740,
             scrollX: 0,
             scrollY: 0,
