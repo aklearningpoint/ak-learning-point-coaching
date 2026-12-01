@@ -91,7 +91,7 @@
       </div>
     </section>
 
-    <!-- SECTION 2: MANAGE STUDENTS & SOFT DELETE (CLASS 3, 4, 5 FIXED) -->
+    <!-- SECTION 2: MANAGE STUDENTS & SOFT DELETE -->
     <section id="tabManage" class="admin-tab-pane">
       <div class="filter-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div style="display:flex; align-items:center; gap:8px;">
@@ -178,10 +178,13 @@
       </div>
     </section>
 
-    <!-- SECTION 4: EXAM PLANNER (DUAL-CUT A4 NOTICE PRINT) -->
+    <!-- SECTION 4: EXAM PLANNER (OFFICIAL 2-IN-1 A4 NOTICE + CLASS SCHEDULE) -->
     <section id="tabPlanner" class="admin-tab-pane">
+      <!-- Dedicated Modular Official Exam Programme & 2-in-1 A4 Notice Builder -->
+      <div id="officialExamNoticeBuilderHost"></div>
+
       <div class="card-p4">
-        <h3><i class="fa fa-calendar-check"></i> Examination Schedule & Notice Planner</h3>
+        <h3><i class="fa fa-calendar-check"></i> Class-Wise Admit Card & Routine Unlock</h3>
         <div class="form-group">
           <label>General Guidelines & Instructions:</label>
           <textarea id="plannerInstructions" class="input-ctrl-text" rows="3" placeholder="Enter student exam guidelines, reporting time, stationery rules..."></textarea>
@@ -218,7 +221,7 @@
 
         <div class="action-btn-row mt-3">
           <button onclick="saveExamPlannerNotice()" class="btn-gold"><i class="fa fa-save"></i> Save Notice & Unlock Admit Cards</button>
-          <button onclick="printDualExamNotice()" class="btn-action-dark"><i class="fa fa-print"></i> Print Exam Notice (2-in-1 A4 Sheet)</button>
+          <button onclick="printDualExamNotice()" class="btn-action-dark"><i class="fa fa-print"></i> Print Class Routine (2-in-1 A4)</button>
         </div>
       </div>
 
@@ -295,5 +298,6 @@
   <!-- Unified Script Chain -->
   <script src="js/school-db.js"></script>
   <script src="js/teacher-panel.js"></script>
+  <script src="js/exam-programme-notice.js"></script>
 </body>
 </html>
