@@ -1,6 +1,6 @@
 // =========================================================================
 // ASSENT PUBLIC SCHOOL - STANDALONE EXAM PROGRAMME, PDF & 2-IN-1 A4 NOTICE
-// File: school/exam-programme-notice.js
+// File: school/exam-programme-notice.js (Larger Readable Fonts)
 // =========================================================================
 
 (function() {
@@ -188,48 +188,48 @@
       var dStr = formatDDMMYYYY(dIso);
       var dayStr = getDayNameFromISO(dIso);
 
-      dateHeaders += '<th style="border:1.2px solid #000; padding:3px 2px; background:#f1f5f9; font-weight:bold;">' + dStr + '<br><span style="font-weight:normal;">' + dayStr + '</span></th>';
-      timeCells += '<td style="border:1.2px solid #000; padding:3px 2px;">' + (r.time || '09:00 to 11:00') + '</td>';
-      ukgCells += '<td style="border:1.2px solid #000; padding:3px 2px;">' + (r.ukg || '') + '</td>';
-      primaryCells += '<td style="border:1.2px solid #000; padding:3px 2px;">' + (r.primary || '') + '</td>';
+      dateHeaders += '<th style="border:1.4px solid #000; padding:4px 3px; background:#f1f5f9; font-weight:bold;">' + dStr + '<br><span style="font-weight:600;">' + dayStr + '</span></th>';
+      timeCells += '<td style="border:1.4px solid #000; padding:4px 3px; font-weight:600;">' + (r.time || '09:00 to 11:00') + '</td>';
+      ukgCells += '<td style="border:1.4px solid #000; padding:4px 3px; font-weight:700;">' + (r.ukg || '') + '</td>';
+      primaryCells += '<td style="border:1.4px solid #000; padding:4px 3px; font-weight:700;">' + (r.primary || '') + '</td>';
     });
 
-    return '<div style="height:133mm; padding:3mm 4mm; display:flex; flex-direction:column; justify-content:space-between; color:#000; background:#fff;">' +
+    return '<div style="height:135mm; padding:2mm 3mm; display:flex; flex-direction:column; justify-content:space-between; color:#000; background:#fff;">' +
       '<div style="text-align:center;">' +
-        '<h1 style="margin:0; font-size:18pt; font-weight:900; letter-spacing:0.5px; font-family:Arial, sans-serif; color:#000;">ASSENT PUBLIC SCHOOL</h1>' +
-        '<div style="font-size:9.5pt; font-weight:bold; margin-top:1px; font-family:\'Times New Roman\', serif;">(Singhiya Khurd, Samastipur, Bihar)</div>' +
-        '<div style="display:inline-block; background:#111; color:#fff; font-family:Arial, sans-serif; font-size:9pt; font-weight:bold; padding:2px 12px; margin-top:3px;">' + state.term + ' Examination ' + state.session + ' Notice</div>' +
+        '<h1 style="margin:0; font-size:21pt; font-weight:900; letter-spacing:0.6px; font-family:Arial, sans-serif; color:#000;">ASSENT PUBLIC SCHOOL</h1>' +
+        '<div style="font-size:10.5pt; font-weight:bold; margin-top:1px; font-family:\'Times New Roman\', serif;">(Singhiya Khurd, Samastipur, Bihar)</div>' +
+        '<div style="display:inline-block; background:#111; color:#fff; font-family:Arial, sans-serif; font-size:10pt; font-weight:bold; padding:3px 14px; margin-top:3px;">' + state.term + ' Examination ' + state.session + ' Notice</div>' +
       '</div>' +
 
-      '<div style="font-size:9.2pt; line-height:1.3; text-align:justify; margin:3px 0; font-family:\'Times New Roman\', serif;">' +
+      '<div style="font-size:10.5pt; line-height:1.34; text-align:justify; margin:3px 0; font-family:\'Times New Roman\', serif;">' +
         '<strong>Dear Parents,</strong><br>' +
         'It is brought to your kind notice that as per the academic calendar the school will conduct ' + state.term + ' examination ' + shortSession +
         ' from <strong>' + startFormatted + ' (' + startDay + ')</strong>. Preparations are in full swing to ensure smooth execution. ' +
         'Students can contact teacher for highlighted topic. All the teachers are directed to provide topic keeping syllabus in mind prescribed for the Examination.' +
       '</div>' +
 
-      '<div style="text-align:center; font-weight:900; font-size:10pt; text-decoration:underline; font-family:Arial, sans-serif; margin:2px 0 3px 0;">PROGRAMME</div>' +
+      '<div style="text-align:center; font-weight:900; font-size:11.5pt; text-decoration:underline; font-family:Arial, sans-serif; margin:2px 0 3px 0;">PROGRAMME</div>' +
 
-      '<table style="width:100%; border-collapse:collapse; font-size:8.2pt; text-align:center; font-family:Arial, sans-serif;">' +
-        '<tr><th style="width:13%; border:1.2px solid #000; padding:3px 2px; background:#f1f5f9;">Date</th>' + dateHeaders + '</tr>' +
-        '<tr><th style="border:1.2px solid #000; padding:3px 2px; background:#f1f5f9;">Time</th>' + timeCells + '</tr>' +
-        '<tr><th style="border:1.2px solid #000; padding:3px 2px; background:#f1f5f9;">Play to<br>UKG</th>' + ukgCells + '</tr>' +
-        '<tr><th style="border:1.2px solid #000; padding:3px 2px; background:#f1f5f9;">I to V</th>' + primaryCells + '</tr>' +
+      '<table style="width:100%; border-collapse:collapse; font-size:9.6pt; text-align:center; font-family:Arial, sans-serif;">' +
+        '<tr><th style="width:13%; border:1.4px solid #000; padding:4px 3px; background:#f1f5f9;">Date</th>' + dateHeaders + '</tr>' +
+        '<tr><th style="border:1.4px solid #000; padding:4px 3px; background:#f1f5f9;">Time</th>' + timeCells + '</tr>' +
+        '<tr><th style="border:1.4px solid #000; padding:4px 3px; background:#f1f5f9;">Play to<br>UKG</th>' + ukgCells + '</tr>' +
+        '<tr><th style="border:1.4px solid #000; padding:4px 3px; background:#f1f5f9;">I to V</th>' + primaryCells + '</tr>' +
       '</table>' +
 
-      '<div style="font-size:9.2pt; font-weight:900; font-family:Arial, sans-serif; margin-top:4px;">' +
+      '<div style="font-size:10.5pt; font-weight:900; font-family:Arial, sans-serif; margin-top:4px;">' +
         'Examination Fee – Play to U.K.G – ' + state.feeUkg + '/-, One to Five – ' + state.feePrimary +
       '</div>' +
 
-      '<div style="font-size:8.8pt; line-height:1.28; margin-top:2px; font-weight:600; font-family:Arial, sans-serif;">' +
+      '<div style="font-size:10pt; line-height:1.32; margin-top:2px; font-weight:700; font-family:Arial, sans-serif;">' +
         'नोट - अभिभावकों से अनुरोध है कि अपने बच्चों का बकाया शुल्क दिनांक ' + lastDateFormatted + ' तक जमा करके प्रवेश पत्र ले लें, अन्यथा बच्चों को परीक्षा में सम्मिलित नहीं किया जाएगा।' +
       '</div>' +
 
       '<div style="display:flex; justify-content:flex-end; margin-top:4px;">' +
-        '<div style="text-align:center; font-size:9.2pt; font-family:Arial, sans-serif; line-height:1.2;">' +
+        '<div style="text-align:center; font-size:10.5pt; font-family:Arial, sans-serif; line-height:1.25;">' +
           '<strong>Director</strong><br>' +
           '<strong>' + state.directorName + '</strong><br>' +
-          '<span>(' + state.directorMobile + ')</span>' +
+          '<strong>(' + state.directorMobile + ')</strong>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -237,9 +237,9 @@
 
   function buildFullDualA4SheetHTML() {
     var singleCard = buildSingleNoticeCardHTML();
-    return '<div style="width:196mm; height:282mm; padding:4mm 6mm; background:#fff; color:#000; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box;">' +
+    return '<div style="width:198mm; height:284mm; padding:3mm 4mm; background:#fff; color:#000; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box;">' +
       singleCard +
-      '<div style="text-align:center; font-size:8.5pt; color:#475569; border-top:1.5px dashed #334155; line-height:0.1em; margin:2mm 0;"><span style="background:#fff; padding:0 8px;">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ✂</span></div>' +
+      '<div style="text-align:center; font-size:9pt; color:#334155; border-top:1.5px dashed #1e293b; line-height:0.1em; margin:1.5mm 0;"><span style="background:#fff; padding:0 8px;">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - ✂</span></div>' +
       singleCard +
     '</div>';
   }
@@ -337,7 +337,7 @@
 
         var fileName = "Assent_Public_School_" + state.term.replace(/[^a-zA-Z0-9]/g, "_") + "_2in1_A4.pdf";
         var opt = {
-          margin: [4, 6, 4, 6],
+          margin: [3, 5, 3, 5],
           filename: fileName,
           image: { type: "jpeg", quality: 0.98 },
           html2canvas: { scale: 2, useCORS: true, logging: false },
@@ -366,7 +366,7 @@
 
       win.document.write(
         '<!DOCTYPE html><html><head><title>Assent Public School - ' + state.term + ' Notice (2-in-1 A4)</title>' +
-        '<style>@page { size: A4 portrait; margin: 5mm; } body { margin: 0; padding: 0; background: #fff; }</style>' +
+        '<style>@page { size: A4 portrait; margin: 4mm; } body { margin: 0; padding: 0; background: #fff; }</style>' +
         '</head><body>' +
         buildFullDualA4SheetHTML() +
         '<script>window.onload = function() { window.print(); };<\/script>' +
