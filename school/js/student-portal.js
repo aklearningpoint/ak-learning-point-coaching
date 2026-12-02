@@ -1,7 +1,7 @@
-// ==========================================
+// =========================================================================
 // STUDENT PORTAL ENGINE - ASSENT PUBLIC SCHOOL
-// File: js/student-portal.js (Production Level 2)
-// ==========================================
+// File: school/js/student-portal.js (Firebase Sync + Auto-Compress Photo + Live Admit Card)
+// =========================================================================
 
 var currentStudent = null;
 var cameraStream = null;
@@ -19,7 +19,70 @@ function compareClasses(a, b) {
   return false;
 }
 
+function isPrePrimaryClass(cls) {
+  var k = normalizeCls(cls);
+  return (k.includes("nur") || k.includes("play") || k === "lkg" || k === "ukg");
+}
+
+function formatDDMMYYYY(isoDate) {
+  if (!isoDate) return "";
+  var parts = String(isoDate).split("-");
+  if (parts.length !== 3) return isoDate;
+  return parts[2] + "/" + parts[1] + "/" + parts[0];
+}
+
+function getDayNameFromISO(isoDate) {
+  var days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  if (!isoDate) return "";
+  var parts = String(isoDate).split("-");
+  if (parts.length !== 3) return "";
+  var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return days[d.getDay()] || "";
+}
+
+// ----------------------------------------------------
+// 3MB–5MB CAMERA PHOTO AUTO-COMPRESSOR (~22KB JPEG)
+// ----------------------------------------------------
+function compressImageDataUrl(rawDataUrl) {
+  return new Promise(function(resolve) {
+    var img = new Image();
+    img.onload = function() {
+      var maxW = 240;
+      var maxH = 280;
+      var w = img.width;
+      var h = img.height;
+
+      if (w > h) {
+        if (w > maxW) {
+          h = Math.round((h * maxW) / w);
+          w = maxW;
+        }
+      } else {
+        if (h > maxH) {
+          w = Math.round((w * maxH) / h);
+          h = maxH;
+        }
+      }
+
+      var canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      var ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+
+      var compressed = canvas.toDataURL("image/jpeg", 0.72);
+      resolve(compressed);
+    };
+    img.onerror = function() {
+      resolve(rawDataUrl);
+    };
+    img.src = rawDataUrl;
+  });
+}
+
+// ----------------------------------------------------
 // 1. GATEWAY: VERIFY CANDIDATE
+// ----------------------------------------------------
 async function verifyStudentCandidate() {
   var selectedClass = document.getElementById("loginClass").value.trim();
   var enteredRoll = parseInt(document.getElementById("loginRoll").value, 10);
@@ -36,25 +99,26 @@ async function verifyStudentCandidate() {
   if (!students || students.length === 0) {
     try {
       students = JSON.parse(localStorage.getItem("ak_school_students") || "[]");
-    } catch(e) {
+    } catch (e) {
       students = [];
     }
   }
 
-  // Cloud fallback agar cache load na hua ho
-  if ((!students || students.length === 0) && typeof CLOUD_SYNC_URL !== "undefined" && CLOUD_SYNC_URL) {
+  // Firebase Firestore fallback if initialized
+  if ((!students || students.length === 0) && typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0) {
     try {
-      var r = await fetch(CLOUD_SYNC_URL + "?action=getStudents");
-      var j = await r.json();
-      if (j && j.data && Array.isArray(j.data)) {
-        students = j.data;
+      var snap = await firebase.firestore().collection("school_students").get();
+      snap.forEach(function(doc) {
+        students.push(doc.data());
+      });
+      if (students.length > 0) {
         localStorage.setItem("ak_school_students", JSON.stringify(students));
       }
-    } catch(e) {}
+    } catch (e) {}
   }
 
   if (!students || students.length === 0) {
-    alert("Data sync ho raha hai. 2 second me dubara Proceed dabayein.");
+    alert("Student list abhi load ho rahi hai. 2 second baad dobara Proceed dabayein.");
     return;
   }
 
@@ -69,9 +133,10 @@ async function verifyStudentCandidate() {
     return;
   }
 
-  // Persistent Local Photo Check (Cloud sync overwrite protection)
-  var savedLocalPhoto = localStorage.getItem("ak_stu_photo_" + (student.regNo || student.id));
-  if (savedLocalPhoto) {
+  // Persistent Photo Check (Device cache + Cloud record)
+  var photoKey = "ak_stu_photo_" + normalizeCls(student.className || student.class) + "_" + (student.rollNo || student.roll);
+  var savedLocalPhoto = localStorage.getItem(photoKey) || localStorage.getItem("ak_stu_photo_" + (student.regNo || student.id));
+  if (savedLocalPhoto && !student.photo) {
     student.photo = savedLocalPhoto;
   }
 
@@ -79,11 +144,12 @@ async function verifyStudentCandidate() {
   document.getElementById("studentAuthOverlay").style.display = "none";
   document.getElementById("studentWorkspace").style.display = "block";
 
-  // Update Top Broad Ribbon
   updateTopRibbon(student);
   populateProfile(student);
   renderStudentIDCard(student);
   renderResults(student);
+  renderAdmitCard(student);
+  renderFeeStatus(student);
 }
 
 function updateTopRibbon(s) {
@@ -113,7 +179,6 @@ function logoutStudent() {
   document.getElementById("loginRoll").value = "";
 }
 
-// Support both Tab Bar & Action Cards
 function switchTab(tabId, cardElem) {
   var panes = document.querySelectorAll(".tab-pane");
   panes.forEach(function(p) { p.classList.remove("active"); });
@@ -126,8 +191,10 @@ function switchTab(tabId, cardElem) {
 
   if (cardElem) {
     cardElem.classList.add("active");
-  } else if (window.event && window.event.currentTarget) {
-    window.event.currentTarget.classList.add("active");
+  }
+
+  if (tabId === "admitCardTab" && currentStudent) {
+    renderAdmitCard(currentStudent);
   }
 }
 
@@ -142,7 +209,23 @@ function populateProfile(s) {
   document.getElementById("stuDOB").value = s.dob || "";
 }
 
-function saveStudentSelfDetails(e) {
+async function persistStudentRecordEverywhere(studentObj) {
+  if (typeof SchoolDB !== "undefined" && typeof SchoolDB.updateStudent === "function") {
+    SchoolDB.updateStudent(studentObj);
+  }
+
+  // Sync directly to Firebase Firestore if active
+  if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0) {
+    try {
+      var docId = normalizeCls(studentObj.className || studentObj.class) + "_roll_" + (studentObj.rollNo || studentObj.roll);
+      await firebase.firestore().collection("school_students").doc(docId).set(studentObj, { merge: true });
+    } catch (e) {
+      console.warn("Firestore student sync note:", e);
+    }
+  }
+}
+
+async function saveStudentSelfDetails(e) {
   e.preventDefault();
   if (!currentStudent) return;
 
@@ -155,39 +238,48 @@ function saveStudentSelfDetails(e) {
   currentStudent.mobile2 = document.getElementById("stuMob2").value.trim();
   currentStudent.dob = document.getElementById("stuDOB").value;
 
-  if (typeof SchoolDB !== "undefined" && typeof SchoolDB.updateStudent === "function") {
-    SchoolDB.updateStudent(currentStudent);
-  }
+  await persistStudentRecordEverywhere(currentStudent);
 
   updateTopRibbon(currentStudent);
   renderStudentIDCard(currentStudent);
   renderResults(currentStudent);
-  alert("Profile update ho gayi!");
+  renderAdmitCard(currentStudent);
+  alert("Profile aur Photo permanently save ho gayi!");
 }
 
 // ----------------------------------------------------
-// CAMERA & PERSISTENT PHOTO ENGINE
+// CAMERA & AUTO-COMPRESS PHOTO ENGINE
 // ----------------------------------------------------
 function previewStudentPhoto(input) {
   if (input.files && input.files[0]) {
+    var statusEl = document.getElementById("photoCompressStatus");
+    if (statusEl) statusEl.innerText = "Compressing photo...";
+
     var reader = new FileReader();
-    reader.onload = function(e) {
-      saveStudentPhotoLocally(e.target.result);
+    reader.onload = async function(e) {
+      var compressed = await compressImageDataUrl(e.target.result);
+      await saveStudentPhotoEverywhere(compressed);
+      if (statusEl) statusEl.innerText = "✓ Photo compressed & saved!";
     };
     reader.readAsDataURL(input.files[0]);
   }
 }
 
-function saveStudentPhotoLocally(dataUrl) {
+async function saveStudentPhotoEverywhere(compressedDataUrl) {
   if (!currentStudent) return;
-  currentStudent.photo = dataUrl;
-  
-  // Persistent Storage Key
-  localStorage.setItem("ak_stu_photo_" + (currentStudent.regNo || currentStudent.id), dataUrl);
-  
+  currentStudent.photo = compressedDataUrl;
+
+  var photoKey = "ak_stu_photo_" + normalizeCls(currentStudent.className || currentStudent.class) + "_" + (currentStudent.rollNo || currentStudent.roll);
+  try {
+    localStorage.setItem(photoKey, compressedDataUrl);
+  } catch (e) {}
+
+  await persistStudentRecordEverywhere(currentStudent);
+
   updateTopRibbon(currentStudent);
   renderStudentIDCard(currentStudent);
   renderResults(currentStudent);
+  renderAdmitCard(currentStudent);
 }
 
 function openStudentCamera() {
@@ -206,14 +298,14 @@ function openStudentCamera() {
     modal.style.flexDirection = "column";
     modal.style.alignItems = "center";
     modal.style.justifyContent = "center";
-    modal.innerHTML = 
+    modal.innerHTML =
       '<div style="background:#fff; padding:18px; border-radius:12px; text-align:center; max-width:340px; width:90%;">' +
-        '<h4 style="margin:0 0 10px 0; color:#0f172a;"><i class="fas fa-camera"></i> Live Photo</h4>' +
+        '<h4 style="margin:0 0 10px 0; color:#0f172a;"><i class="fas fa-camera"></i> Live Passport Photo</h4>' +
         '<video id="cameraVideo" autoplay playsinline style="width:100%; height:240px; background:#000; border-radius:8px; object-fit:cover;"></video>' +
         '<canvas id="cameraCanvas" style="display:none;"></canvas>' +
         '<div style="display:flex; gap:10px; justify-content:center; margin-top:14px;">' +
-          '<button onclick="capturePhoto()" style="background:#16a34a; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Capture</button>' +
-          '<button onclick="closeCamera()" style="background:#dc2626; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Cancel</button>' +
+          '<button type="button" onclick="capturePhoto()" style="background:#16a34a; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Capture</button>' +
+          '<button type="button" onclick="closeCamera()" style="background:#dc2626; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;">Cancel</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(modal);
@@ -238,18 +330,20 @@ function openStudentCamera() {
   }
 }
 
-function capturePhoto() {
+async function capturePhoto() {
   var video = document.getElementById("cameraVideo");
   var canvas = document.getElementById("cameraCanvas");
   if (!video || !canvas) return;
 
-  canvas.width = 300;
-  canvas.height = 360;
+  canvas.width = 240;
+  canvas.height = 280;
   var ctx = canvas.getContext("2d");
-  ctx.drawImage(video, 0, 0, 300, 360);
+  ctx.drawImage(video, 0, 0, 240, 280);
 
-  var img = canvas.toDataURL("image/jpeg", 0.9);
-  saveStudentPhotoLocally(img);
+  var compressedImg = canvas.toDataURL("image/jpeg", 0.72);
+  await saveStudentPhotoEverywhere(compressedImg);
+  var statusEl = document.getElementById("photoCompressStatus");
+  if (statusEl) statusEl.innerText = "✓ Camera photo saved!";
   closeCamera();
 }
 
@@ -267,7 +361,7 @@ function closeCamera() {
 }
 
 // ----------------------------------------------------
-// 2. OFFICIAL 6:9 ID CARD (BOTH MOBILES + DIRECTOR)
+// 2. OFFICIAL 6:9 ID CARD
 // ----------------------------------------------------
 function renderStudentIDCard(s) {
   var box = document.getElementById("idCardContainer");
@@ -275,11 +369,11 @@ function renderStudentIDCard(s) {
 
   var photo = s.photo || ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(s.name || "Student"));
 
-  var html = 
+  var html =
     '<div id="printableIdCard" class="official-id-card-6x9" style="width:290px; height:450px; aspect-ratio:6/9; background:#fff; border:2px solid #0f172a; border-radius:12px; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 8px 24px rgba(0,0,0,0.15);">' +
       '<div style="background:linear-gradient(135deg, #0f172a, #1e3a8a); color:#fff; text-align:center; padding:10px 8px; border-bottom:3px solid #d97706;">' +
         '<div style="font-size:14px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">ASSENT PUBLIC SCHOOL</div>' +
-        '<div style="font-size:9.5px; color:#93c5fd;">Singhiya Khurd, Samastipur, Bihar - 848101</div>' +
+        '<div style="font-size:9.5px; color:#93c5fd;">Singhiya Khurd, Samastipur, Bihar - 848113</div>' +
         '<div style="font-size:8.5px; background:rgba(217,119,6,0.25); color:#fef3c7; display:inline-block; padding:2px 8px; border-radius:10px; margin-top:3px; font-weight:700;">IDENTITY CARD 2026-27</div>' +
       '</div>' +
 
@@ -304,7 +398,7 @@ function renderStudentIDCard(s) {
 
         '<div style="display:flex; justify-content:space-between; font-size:8.5px; color:#334155; border-top:1px dashed #cbd5e1; padding-top:6px; font-weight:700;">' +
           '<div style="text-align:center;"><b>G. K. Thakur</b><br><small style="font-size:7.5px; color:#64748b;">Director</small></div>' +
-          '<div style="text-align:center;"><b>Principal A. K. Sign</b><br><small style="font-size:7.5px; color:#64748b;">Assent Public School</small></div>' +
+          '<div style="text-align:center;"><b>A. K. Singh</b><br><small style="font-size:7.5px; color:#64748b;">Principal</small></div>' +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -331,7 +425,141 @@ function downloadIdCardPDF() {
 }
 
 // ----------------------------------------------------
-// 3. OFFICIAL SINGLE A4 REPORT CARD WITH AUTO-SUM
+// 3. LIVE ADMIT CARD GENERATOR (LINKED TO EXAM PLANNER)
+// ----------------------------------------------------
+function renderAdmitCard(s) {
+  var box = document.getElementById("admitCardContainer");
+  var badge = document.getElementById("admitLiveBadge");
+  if (!box) return;
+
+  var noticeData = null;
+  try {
+    var raw = localStorage.getItem("aps_official_exam_notice");
+    if (raw) noticeData = JSON.parse(raw);
+  } catch (e) {}
+
+  if (!noticeData || !Array.isArray(noticeData.rows) || noticeData.rows.length === 0) {
+    if (badge) badge.style.display = "none";
+    box.innerHTML =
+      '<div class="card-p4" style="background:#fff; border-radius:12px; padding:30px; text-align:center; color:#64748b; border:1px solid #e2e8f0;">' +
+        '<i class="fa fa-ticket-alt" style="font-size:36px; margin-bottom:10px; color:#cbd5e1;"></i>' +
+        '<h4>Abhi koi Exam Schedule publish nahi hua hai.</h4>' +
+        '<p style="font-size:12px;">Teacher Panel ke Exam Planner se schedule publish hote hi aapka official Admit Card yahan generate ho jayega.</p>' +
+      '</div>';
+    return;
+  }
+
+  if (badge) badge.style.display = "inline-block";
+
+  var isPrePrimary = isPrePrimaryClass(s.className || s.class);
+  var examFeeText = isPrePrimary ? ("₹" + (noticeData.feeUkg || "150") + "/-") : ("₹" + (noticeData.feePrimary || "200") + "/-");
+  var photo = s.photo || ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(s.name || "Student"));
+
+  var scheduleRowsHtml = "";
+  noticeData.rows.forEach(function(r, idx) {
+    var dStr = formatDDMMYYYY(r.date);
+    var dayStr = getDayNameFromISO(r.date);
+    var subj = isPrePrimary ? (r.ukg || "—") : (r.primary || "—");
+
+    scheduleRowsHtml +=
+      '<tr style="background:' + (idx % 2 === 0 ? '#ffffff' : '#f8fafc') + ';">' +
+        '<td style="border:1px solid #94a3b8; padding:7px 8px; font-weight:700;">' + dStr + ' (' + dayStr + ')</td>' +
+        '<td style="border:1px solid #94a3b8; padding:7px 8px;">' + (r.time || '09:00 to 11:00') + '</td>' +
+        '<td style="border:1px solid #94a3b8; padding:7px 8px; font-weight:800; color:#0f172a;">' + subj + '</td>' +
+        '<td style="border:1px solid #94a3b8; padding:7px 8px;"></td>' +
+      '</tr>';
+  });
+
+  var html =
+    '<div class="no-print" style="display:flex; justify-content:flex-end; gap:8px; margin-bottom:12px;">' +
+      '<button onclick="downloadAdmitCardPDF()" style="background:#15803d; color:#fff; border:none; padding:9px 16px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-file-pdf"></i> Download Admit Card PDF</button>' +
+      '<button onclick="window.print()" style="background:#0f172a; color:#fbbf24; border:none; padding:9px 16px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-print"></i> Print Admit Card</button>' +
+    '</div>' +
+
+    '<div id="officialAdmitCardSheet" style="max-width:760px; margin:0 auto; background:#ffffff; border:2.5px solid #0f172a; border-radius:10px; padding:20px; font-family:\'Segoe UI\', Arial, sans-serif; color:#0f172a; box-shadow:0 8px 24px rgba(0,0,0,0.08);">' +
+      // School Header
+      '<div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">' +
+        '<h2 style="margin:0; font-size:22px; font-weight:900; letter-spacing:0.6px; text-transform:uppercase;">ASSENT PUBLIC SCHOOL</h2>' +
+        '<p style="margin:2px 0; font-size:12px; color:#334155; font-weight:600;">Singhiya Khurd, Samastipur, Bihar - 848113</p>' +
+        '<div style="display:inline-block; background:#0f172a; color:#fbbf24; font-weight:800; font-size:12px; padding:4px 16px; border-radius:20px; margin-top:5px; letter-spacing:0.4px;">' +
+          'ADMIT CARD • ' + (noticeData.term || 'TERM-I') + ' EXAMINATION (' + (noticeData.session || '2026 - 27') + ')' +
+        '</div>' +
+      '</div>' +
+
+      // Candidate Info + Photo
+      '<div style="display:grid; grid-template-columns:1fr 95px; gap:14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:12.5px;">' +
+        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 12px;">' +
+          '<div><b>Student Name:</b> <span style="text-transform:uppercase; font-weight:800;">' + (s.name || '—') + '</span></div>' +
+          '<div><b>Roll Number:</b> <span style="font-weight:800; color:#1e3a8a;">' + (s.rollNo || s.roll || '—') + '</span></div>' +
+          '<div><b>Class:</b> ' + (s.className || s.class || '—') + '</div>' +
+          '<div><b>Admission / Reg No:</b> ' + (s.regNo || 'PENDING') + '</div>' +
+          '<div><b>Father\'s Name:</b> ' + (s.father || '—') + '</div>' +
+          '<div><b>Mother\'s Name:</b> ' + (s.mother || '—') + '</div>' +
+          '<div><b>Mobile:</b> ' + (s.mobile1 || s.mobile || '—') + '</div>' +
+          '<div><b>Exam Fee Prescribed:</b> ' + examFeeText + '</div>' +
+        '</div>' +
+        '<div style="text-align:center;">' +
+          '<img src="' + photo + '" style="width:85px; height:98px; object-fit:cover; border-radius:6px; border:2px solid #0f172a;">' +
+        '</div>' +
+      '</div>' +
+
+      // Examination Schedule Table
+      '<table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:center; margin-bottom:14px;">' +
+        '<thead>' +
+          '<tr style="background:#1e3a8a; color:#ffffff;">' +
+            '<th style="border:1px solid #0f172a; padding:8px;">Date & Day</th>' +
+            '<th style="border:1px solid #0f172a; padding:8px;">Exam Timing</th>' +
+            '<th style="border:1px solid #0f172a; padding:8px;">Subject</th>' +
+            '<th style="border:1px solid #0f172a; padding:8px; width:22%;">Invigilator Sign</th>' +
+          '</tr>' +
+        '</thead>' +
+        '<tbody>' + scheduleRowsHtml + '</tbody>' +
+      '</table>' +
+
+      // Important Instructions
+      '<div style="background:#fefce8; border:1px solid #fde047; border-radius:6px; padding:8px 12px; font-size:11.5px; line-height:1.45; margin-bottom:26px;">' +
+        '<strong>Important Instructions:</strong>' +
+        '<ul style="margin:4px 0 0 18px; padding:0;">' +
+          '<li>Reach the examination hall at least 15 minutes before the scheduled time with this Admit Card.</li>' +
+          '<li>Clear all pending school & examination dues before <strong>' + formatDDMMYYYY(noticeData.feeLastDate) + '</strong>.</li>' +
+        '</ul>' +
+      '</div>' +
+
+      // Signature Footer
+      '<div style="display:flex; justify-content:space-between; align-items:flex-end; padding:0 16px; font-size:12px; font-weight:700;">' +
+        '<div style="text-align:center;">' +
+          '<div>____________________</div>' +
+          '<div style="margin-top:4px;">Class Teacher</div>' +
+        '</div>' +
+        '<div style="text-align:center;">' +
+          '<div>____________________</div>' +
+          '<div style="margin-top:4px;">Principal</div>' +
+        '</div>' +
+        '<div style="text-align:center;">' +
+          '<div><strong>' + (noticeData.directorName || 'Govind Kumar Thakur') + '</strong></div>' +
+          '<div style="font-size:10.5px; color:#475569;">Director (' + (noticeData.directorMobile || '7739400300') + ')</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  box.innerHTML = html;
+}
+
+function downloadAdmitCardPDF() {
+  var element = document.getElementById("officialAdmitCardSheet");
+  if (!element) return;
+  var opt = {
+    margin: [8, 8, 8, 8],
+    filename: (currentStudent.name || "Student") + "_Admit_Card.pdf",
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+  html2pdf().set(opt).from(element).save();
+}
+
+// ----------------------------------------------------
+// 4. OFFICIAL SINGLE A4 REPORT CARD WITH AUTO-SUM
 // ----------------------------------------------------
 function renderResults(s) {
   var box = document.getElementById("studentResultsContainer");
@@ -348,7 +576,7 @@ function renderResults(s) {
   });
 
   if (!studentMarks || studentMarks.length === 0) {
-    box.innerHTML = 
+    box.innerHTML =
       '<div class="card-p4" style="background:#fff; border-radius:12px; padding:30px; text-align:center; color:#64748b; border:1px solid #e2e8f0;">' +
         '<i class="fa fa-clipboard-list" style="font-size:36px; margin-bottom:10px; color:#cbd5e1;"></i>' +
         '<h4>Abhi is session ka result publish nahi hua hai.</h4>' +
@@ -364,7 +592,6 @@ function renderResults(s) {
   var evs = parseFloat(m.evs || m.science || 0);
   var draw = m.drawing !== undefined ? parseFloat(m.drawing) : 0;
 
-  // Auto-Calculation Engine: Agar Cloud Sheet se Total 0 aaya ho
   var calculatedTotal = (m.grandTotal && parseFloat(m.grandTotal) > 0) ? parseFloat(m.grandTotal) : (h + e + math + evs + draw);
   var maxTotal = (m.drawing !== undefined) ? 450 : 400;
   var calculatedPct = (m.percentage && parseFloat(m.percentage) > 0) ? parseFloat(m.percentage) : parseFloat(((calculatedTotal / maxTotal) * 100).toFixed(2));
@@ -376,7 +603,7 @@ function renderResults(s) {
 
   var photo = s.photo || ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(s.name));
 
-  var html = 
+  var html =
     '<div class="no-print" style="text-align:right; margin-bottom:12px;">' +
       '<button onclick="downloadReportCardPDF()" style="background:#15803d; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer; margin-right:8px;"><i class="fa fa-file-pdf"></i> Download A4 Marksheet</button>' +
       '<button onclick="window.print()" style="background:#0f172a; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;"><i class="fa fa-print"></i> Print Marksheet</button>' +
@@ -385,7 +612,7 @@ function renderResults(s) {
     '<div id="officialA4ReportSheet" style="max-width:800px; margin:0 auto; background:#fff; border:3px double #0f172a; padding:24px; border-radius:8px; font-family:\'Segoe UI\', Tahoma, sans-serif; box-shadow:0 8px 24px rgba(0,0,0,0.08);">' +
       '<div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:15px;">' +
         '<h2 style="margin:0; font-size:24px; color:#0f172a; letter-spacing:1px; text-transform:uppercase;">ASSENT PUBLIC SCHOOL</h2>' +
-        '<p style="margin:2px 0; font-size:11.5px; color:#475569;">Singhiya Khurd, Samastipur, Bihar - 848101</p>' +
+        '<p style="margin:2px 0; font-size:11.5px; color:#475569;">Singhiya Khurd, Samastipur, Bihar - 848113</p>' +
         '<p style="margin:2px 0; font-size:10.5px; color:#64748b;">Recognized / Affiliated Curriculum • Academic Session 2026-2027</p>' +
         '<div style="display:inline-block; background:#d97706; color:#fff; font-weight:800; font-size:11px; padding:2px 14px; border-radius:12px; margin-top:4px; text-transform:uppercase;">OFFICIAL PROGRESS REPORT CARD (' + (m.term || 'TERM 1') + ')</div>' +
       '</div>' +
@@ -460,4 +687,27 @@ function downloadReportCardPDF() {
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
   };
   html2pdf().set(opt).from(element).save();
+}
+
+// ----------------------------------------------------
+// 5. LIVE FEE STATUS VIEW
+// ----------------------------------------------------
+function renderFeeStatus(s) {
+  var box = document.getElementById("studentFeeStatusContainer");
+  if (!box) return;
+
+  var total = Number(s.totalFee || 0);
+  var paid = Number(s.paidFee || 0);
+  var due = Math.max(0, total - paid);
+
+  box.innerHTML =
+    '<div class="card-p4" style="background:#fff; border-radius:12px; padding:20px; border:1px solid #e2e8f0;">' +
+      '<h3 style="margin-top:0; color:#0f172a;"><i class="fa fa-receipt" style="color:#1e3a8a;"></i> Tuition & Examination Fee Ledger</h3>' +
+      '<div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin:14px 0; text-align:center;">' +
+        '<div style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1;"><small style="color:#64748b;">Total Fee</small><div style="font-size:18px; font-weight:800; color:#0f172a;">₹' + total + '</div></div>' +
+        '<div style="background:#f0fdf4; padding:12px; border-radius:8px; border:1px solid #bbf7d0;"><small style="color:#15803d;">Paid Amount</small><div style="font-size:18px; font-weight:800; color:#16a34a;">₹' + paid + '</div></div>' +
+        '<div style="background:' + (due > 0 ? '#fef2f2' : '#f0fdf4') + '; padding:12px; border-radius:8px; border:1px solid ' + (due > 0 ? '#fecaca' : '#bbf7d0') + ';"><small style="color:' + (due > 0 ? '#dc2626' : '#15803d') + ';">Remaining Due</small><div style="font-size:18px; font-weight:800; color:' + (due > 0 ? '#dc2626' : '#16a34a') + ';">₹' + due + '</div></div>' +
+      '</div>' +
+      '<p style="font-size:12px; color:#475569; margin:0;">Note: Kisi bhi fee update ke liye school office (Director: G. K. Thakur - 7739400300) se sampark karein.</p>' +
+    '</div>';
 }
