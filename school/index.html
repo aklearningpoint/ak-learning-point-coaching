@@ -22,8 +22,8 @@
         <h1 class="school-name-shimmer">ASSENT PUBLIC SCHOOL</h1>
         <p class="school-location"><i class="fa fa-map-marker-alt"></i> Singhiya Khurd, Samastipur, Bihar - 848113</p>
         <div class="authority-badge-row">
-          <span class="auth-pill"><i class="fa fa-user-tie"></i> Director: <b id="dspDirector">G. K. Thakur</b> (<a id="dspDirMob" href="tel:7739400300">7739400300</a>)</span>
-          <span class="auth-pill"><i class="fa fa-chalkboard-teacher"></i> Principal: <b id="dspPrincipal">A. K. Singh</b> (<a id="dspPrincMob" href="tel:9570638608">9570638608</a>)</span>
+          <span class="auth-pill" data-teacher-name="G. K. Thakur"><i class="fa fa-user-tie"></i> Director: <b id="dspDirector">G. K. Thakur</b> (<a id="dspDirMob" href="tel:7739400300">7739400300</a>)</span>
+          <span class="auth-pill" data-teacher-name="A. K. Singh"><i class="fa fa-chalkboard-teacher"></i> Principal: <b id="dspPrincipal">A. K. Singh</b> (<a id="dspPrincMob" href="tel:9570638608">9570638608</a>)</span>
         </div>
       </div>
       <div class="school-logo-frame">
@@ -38,7 +38,6 @@
       <span><i class="fa fa-bullhorn text-gold"></i> Live School Notice & Ads Wall</span>
     </div>
     <div class="ads-marquee-box" id="adsMarquee">
-      <!-- Auto-populated from Exam Planner and Teacher Ads PPT -->
       <p id="liveNoticeText">Welcome to Assent Public School Session 2026-2027. Admissions are open!</p>
     </div>
     <div class="ads-slider-frame" id="adsSlider">
@@ -73,20 +72,40 @@
   <!-- Online Video Lectures Player Hub -->
   <section id="studyVideosSec" class="content-shelf">
     <h2 class="section-heading"><i class="fab fa-youtube text-red"></i> Online Concept Classes & Video Feed</h2>
-    <div class="video-grid" id="videoFeedContainer">
-      <!-- Dynamic YouTube Embed Cards -->
-    </div>
+    <div class="video-grid" id="videoFeedContainer"></div>
   </section>
 
-  <!-- Our Respected Teachers Directory -->
+  <!-- Our Respected Teachers Directory (5-Tap Secret Private Chat Enabled on Cards) -->
   <section id="teachersSec" class="content-shelf">
     <h2 class="section-heading"><i class="fa fa-chalkboard-teacher"></i> Our Respected Teachers</h2>
-    <div class="teacher-grid" id="teacherCardsContainer">
-      <!-- Dynamic Teacher Cards (Right Photo, Left Details) -->
-    </div>
+    <div class="teacher-grid" id="teacherCardsContainer"></div>
   </section>
 
-  <script src="js/school-db.js"></script>
-  <script src="js/dashboard-app.js"></script>
+  <!-- Firebase SDKs (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script src="js/school-db.js?v=5"></script>
+  <script src="js/dashboard-app.js?v=5"></script>
+  <script src="js/secret-teacher-chat.js?v=5"></script>
+
+  <script>
+    // Ensure dynamically rendered teacher cards carry data-teacher-name for 5-tap secret chat
+    window.addEventListener("DOMContentLoaded", function() {
+      var grid = document.getElementById("teacherCardsContainer");
+      if (!grid) return;
+      var observer = new MutationObserver(function() {
+        Array.prototype.forEach.call(grid.children, function(card) {
+          if (!card.getAttribute("data-teacher-name")) {
+            var heading = card.querySelector("h3, h4, strong, b");
+            if (heading && heading.innerText.trim()) {
+              card.setAttribute("data-teacher-name", heading.innerText.trim());
+            }
+          }
+        });
+      });
+      observer.observe(grid, { childList: true, subtree: true });
+    });
+  </script>
 </body>
 </html>
