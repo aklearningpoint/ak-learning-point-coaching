@@ -1,6 +1,6 @@
 // =========================================================================
 // STUDENT PORTAL ENGINE - ASSENT PUBLIC SCHOOL
-// File: school/js/student-portal.js (Firebase Sync + Auto-Compress Photo + Live Admit Card)
+// File: school/js/student-portal.js (Hidden Login Gate Fix + Admit Card + Photo Sync)
 // =========================================================================
 
 var currentStudent = null;
@@ -38,6 +38,18 @@ function getDayNameFromISO(isoDate) {
   if (parts.length !== 3) return "";
   var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   return days[d.getDay()] || "";
+}
+
+function setAuthOverlayVisible(visible) {
+  var overlay = document.getElementById("studentAuthOverlay");
+  if (!overlay) return;
+  if (visible) {
+    overlay.classList.remove("hidden-gate");
+    overlay.style.setProperty("display", "flex", "important");
+  } else {
+    overlay.classList.add("hidden-gate");
+    overlay.style.setProperty("display", "none", "important");
+  }
 }
 
 // ----------------------------------------------------
@@ -133,7 +145,6 @@ async function verifyStudentCandidate() {
     return;
   }
 
-  // Persistent Photo Check (Device cache + Cloud record)
   var photoKey = "ak_stu_photo_" + normalizeCls(student.className || student.class) + "_" + (student.rollNo || student.roll);
   var savedLocalPhoto = localStorage.getItem(photoKey) || localStorage.getItem("ak_stu_photo_" + (student.regNo || student.id));
   if (savedLocalPhoto && !student.photo) {
@@ -141,8 +152,11 @@ async function verifyStudentCandidate() {
   }
 
   currentStudent = student;
-  document.getElementById("studentAuthOverlay").style.display = "none";
+
+  // Hide login form completely & show workspace
+  setAuthOverlayVisible(false);
   document.getElementById("studentWorkspace").style.display = "block";
+  window.scrollTo(0, 0);
 
   updateTopRibbon(student);
   populateProfile(student);
@@ -175,7 +189,7 @@ function logoutStudent() {
   stopCamera();
   currentStudent = null;
   document.getElementById("studentWorkspace").style.display = "none";
-  document.getElementById("studentAuthOverlay").style.display = "flex";
+  setAuthOverlayVisible(true);
   document.getElementById("loginRoll").value = "";
 }
 
@@ -211,17 +225,14 @@ function populateProfile(s) {
 
 async function persistStudentRecordEverywhere(studentObj) {
   if (typeof SchoolDB !== "undefined" && typeof SchoolDB.updateStudent === "function") {
-    SchoolDB.updateStudent(studentObj);
+    await SchoolDB.updateStudent(studentObj);
   }
 
-  // Sync directly to Firebase Firestore if active
   if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0) {
     try {
       var docId = normalizeCls(studentObj.className || studentObj.class) + "_roll_" + (studentObj.rollNo || studentObj.roll);
       await firebase.firestore().collection("school_students").doc(docId).set(studentObj, { merge: true });
-    } catch (e) {
-      console.warn("Firestore student sync note:", e);
-    }
+    } catch (e) {}
   }
 }
 
@@ -444,7 +455,7 @@ function renderAdmitCard(s) {
       '<div class="card-p4" style="background:#fff; border-radius:12px; padding:30px; text-align:center; color:#64748b; border:1px solid #e2e8f0;">' +
         '<i class="fa fa-ticket-alt" style="font-size:36px; margin-bottom:10px; color:#cbd5e1;"></i>' +
         '<h4>Abhi koi Exam Schedule publish nahi hua hai.</h4>' +
-        '<p style="font-size:12px;">Teacher Panel ke Exam Planner se schedule publish hote hi aapka official Admit Card yahan generate ho jayega.</p>' +
+        '<p style="font-size:12px;">Teacher Panel ke Exam Planner se schedule publish hote hi aapka official Admit Card yahan generate ho jayegi.</p>' +
       '</div>';
     return;
   }
@@ -477,7 +488,6 @@ function renderAdmitCard(s) {
     '</div>' +
 
     '<div id="officialAdmitCardSheet" style="max-width:760px; margin:0 auto; background:#ffffff; border:2.5px solid #0f172a; border-radius:10px; padding:20px; font-family:\'Segoe UI\', Arial, sans-serif; color:#0f172a; box-shadow:0 8px 24px rgba(0,0,0,0.08);">' +
-      // School Header
       '<div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">' +
         '<h2 style="margin:0; font-size:22px; font-weight:900; letter-spacing:0.6px; text-transform:uppercase;">ASSENT PUBLIC SCHOOL</h2>' +
         '<p style="margin:2px 0; font-size:12px; color:#334155; font-weight:600;">Singhiya Khurd, Samastipur, Bihar - 848113</p>' +
@@ -486,7 +496,6 @@ function renderAdmitCard(s) {
         '</div>' +
       '</div>' +
 
-      // Candidate Info + Photo
       '<div style="display:grid; grid-template-columns:1fr 95px; gap:14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:12.5px;">' +
         '<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 12px;">' +
           '<div><b>Student Name:</b> <span style="text-transform:uppercase; font-weight:800;">' + (s.name || '—') + '</span></div>' +
@@ -503,7 +512,6 @@ function renderAdmitCard(s) {
         '</div>' +
       '</div>' +
 
-      // Examination Schedule Table
       '<table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:center; margin-bottom:14px;">' +
         '<thead>' +
           '<tr style="background:#1e3a8a; color:#ffffff;">' +
@@ -516,7 +524,6 @@ function renderAdmitCard(s) {
         '<tbody>' + scheduleRowsHtml + '</tbody>' +
       '</table>' +
 
-      // Important Instructions
       '<div style="background:#fefce8; border:1px solid #fde047; border-radius:6px; padding:8px 12px; font-size:11.5px; line-height:1.45; margin-bottom:26px;">' +
         '<strong>Important Instructions:</strong>' +
         '<ul style="margin:4px 0 0 18px; padding:0;">' +
@@ -525,7 +532,6 @@ function renderAdmitCard(s) {
         '</ul>' +
       '</div>' +
 
-      // Signature Footer
       '<div style="display:flex; justify-content:space-between; align-items:flex-end; padding:0 16px; font-size:12px; font-weight:700;">' +
         '<div style="text-align:center;">' +
           '<div>____________________</div>' +
