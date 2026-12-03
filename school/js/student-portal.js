@@ -1,6 +1,6 @@
 // =========================================================================
 // STUDENT PORTAL ENGINE - ASSENT PUBLIC SCHOOL
-// File: school/js/student-portal.js (Hidden Login Gate Fix + Admit Card + Photo Sync)
+// File: school/js/student-portal.js (Persistent Login + Firestore Photo + Live Admit Card)
 // =========================================================================
 
 var currentStudent = null;
@@ -93,14 +93,14 @@ function compressImageDataUrl(rawDataUrl) {
 }
 
 // ----------------------------------------------------
-// 1. GATEWAY: VERIFY CANDIDATE
+// 1. GATEWAY: VERIFY CANDIDATE & PERSISTENT SESSION
 // ----------------------------------------------------
-async function verifyStudentCandidate() {
+async function verifyStudentCandidate(isAutoRestore) {
   var selectedClass = document.getElementById("loginClass").value.trim();
   var enteredRoll = parseInt(document.getElementById("loginRoll").value, 10);
 
   if (isNaN(enteredRoll)) {
-    alert("Kripya valid Roll Number enter karein!");
+    if (!isAutoRestore) alert("Kripya valid Roll Number enter karein!");
     return;
   }
 
@@ -116,21 +116,13 @@ async function verifyStudentCandidate() {
     }
   }
 
-  // Firebase Firestore fallback if initialized
-  if ((!students || students.length === 0) && typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0) {
-    try {
-      var snap = await firebase.firestore().collection("school_students").get();
-      snap.forEach(function(doc) {
-        students.push(doc.data());
-      });
-      if (students.length > 0) {
-        localStorage.setItem("ak_school_students", JSON.stringify(students));
-      }
-    } catch (e) {}
+  // Firebase Firestore sync if cache empty or auto-restoring
+  if ((!students || students.length === 0) && typeof SchoolDB !== "undefined" && typeof SchoolDB.syncFromCloud === "function") {
+    students = await SchoolDB.syncFromCloud();
   }
 
   if (!students || students.length === 0) {
-    alert("Student list abhi load ho rahi hai. 2 second baad dobara Proceed dabayein.");
+    if (!isAutoRestore) alert("Student list abhi cloud se load ho rahi hai. 2 second baad dobara Proceed dabayein.");
     return;
   }
 
@@ -141,9 +133,21 @@ async function verifyStudentCandidate() {
   });
 
   if (!student) {
-    alert("Record nahi mila!\nClass: " + selectedClass + " | Roll No: " + enteredRoll);
+    if (!isAutoRestore) {
+      alert("Record nahi mila!\nClass: " + selectedClass + " | Roll No: " + enteredRoll);
+    } else {
+      localStorage.removeItem("aps_student_persistent_session");
+    }
     return;
   }
+
+  // Save persistent student session so they don't need to log in every time
+  try {
+    localStorage.setItem("aps_student_persistent_session", JSON.stringify({
+      className: student.className || student.class,
+      rollNo: student.rollNo || student.roll
+    }));
+  } catch (e) {}
 
   var photoKey = "ak_stu_photo_" + normalizeCls(student.className || student.class) + "_" + (student.rollNo || student.roll);
   var savedLocalPhoto = localStorage.getItem(photoKey) || localStorage.getItem("ak_stu_photo_" + (student.regNo || student.id));
@@ -153,7 +157,6 @@ async function verifyStudentCandidate() {
 
   currentStudent = student;
 
-  // Hide login form completely & show workspace
   setAuthOverlayVisible(false);
   document.getElementById("studentWorkspace").style.display = "block";
   window.scrollTo(0, 0);
@@ -188,6 +191,7 @@ function updateTopRibbon(s) {
 function logoutStudent() {
   stopCamera();
   currentStudent = null;
+  localStorage.removeItem("aps_student_persistent_session");
   document.getElementById("studentWorkspace").style.display = "none";
   setAuthOverlayVisible(true);
   document.getElementById("loginRoll").value = "";
@@ -227,13 +231,6 @@ async function persistStudentRecordEverywhere(studentObj) {
   if (typeof SchoolDB !== "undefined" && typeof SchoolDB.updateStudent === "function") {
     await SchoolDB.updateStudent(studentObj);
   }
-
-  if (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length > 0) {
-    try {
-      var docId = normalizeCls(studentObj.className || studentObj.class) + "_roll_" + (studentObj.rollNo || studentObj.roll);
-      await firebase.firestore().collection("school_students").doc(docId).set(studentObj, { merge: true });
-    } catch (e) {}
-  }
 }
 
 async function saveStudentSelfDetails(e) {
@@ -255,7 +252,7 @@ async function saveStudentSelfDetails(e) {
   renderStudentIDCard(currentStudent);
   renderResults(currentStudent);
   renderAdmitCard(currentStudent);
-  alert("Profile aur Photo permanently save ho gayi!");
+  alert("Profile aur Photo permanently cloud par save ho gayi!");
 }
 
 // ----------------------------------------------------
@@ -270,7 +267,7 @@ function previewStudentPhoto(input) {
     reader.onload = async function(e) {
       var compressed = await compressImageDataUrl(e.target.result);
       await saveStudentPhotoEverywhere(compressed);
-      if (statusEl) statusEl.innerText = "✓ Photo compressed & saved!";
+      if (statusEl) statusEl.innerText = "✓ Photo compressed & synced to all devices!";
     };
     reader.readAsDataURL(input.files[0]);
   }
@@ -354,7 +351,7 @@ async function capturePhoto() {
   var compressedImg = canvas.toDataURL("image/jpeg", 0.72);
   await saveStudentPhotoEverywhere(compressedImg);
   var statusEl = document.getElementById("photoCompressStatus");
-  if (statusEl) statusEl.innerText = "✓ Camera photo saved!";
+  if (statusEl) statusEl.innerText = "✓ Camera photo compressed & saved!";
   closeCamera();
 }
 
@@ -455,7 +452,7 @@ function renderAdmitCard(s) {
       '<div class="card-p4" style="background:#fff; border-radius:12px; padding:30px; text-align:center; color:#64748b; border:1px solid #e2e8f0;">' +
         '<i class="fa fa-ticket-alt" style="font-size:36px; margin-bottom:10px; color:#cbd5e1;"></i>' +
         '<h4>Abhi koi Exam Schedule publish nahi hua hai.</h4>' +
-        '<p style="font-size:12px;">Teacher Panel ke Exam Planner se schedule publish hote hi aapka official Admit Card yahan generate ho jayegi.</p>' +
+        '<p style="font-size:12px;">Teacher Panel ke Exam Planner se schedule publish hote hi aapka official Admit Card yahan generate ho jayega.</p>' +
       '</div>';
     return;
   }
@@ -717,3 +714,21 @@ function renderFeeStatus(s) {
       '<p style="font-size:12px; color:#475569; margin:0;">Note: Kisi bhi fee update ke liye school office (Director: G. K. Thakur - 7739400300) se sampark karein.</p>' +
     '</div>';
 }
+
+// ----------------------------------------------------
+// 6. AUTO-RESTORE SAVED STUDENT SESSION ON PAGE LOAD
+// ----------------------------------------------------
+window.addEventListener("DOMContentLoaded", function() {
+  try {
+    var saved = JSON.parse(localStorage.getItem("aps_student_persistent_session") || "null");
+    if (saved && saved.className && saved.rollNo) {
+      var clsEl = document.getElementById("loginClass");
+      var rollEl = document.getElementById("loginRoll");
+      if (clsEl) clsEl.value = saved.className;
+      if (rollEl) rollEl.value = saved.rollNo;
+      setTimeout(function() {
+        verifyStudentCandidate(true);
+      }, 200);
+    }
+  } catch (e) {}
+});
