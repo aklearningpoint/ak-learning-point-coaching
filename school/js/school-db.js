@@ -6,13 +6,14 @@
 (function() {
   // Apne Firebase Project ki exact keys yahan verify/paste karein
   var FIREBASE_CONFIG = window.APS_FIREBASE_CONFIG || {
-    apiKey: "YOUR_FIREBASE_API_KEY",
-    authDomain: "ak-learning-point.firebaseapp.com",
-    projectId: "ak-learning-point",
-    storageBucket: "ak-learning-point.appspot.com",
-    messagingSenderId: "000000000000",
-    appId: "1:000000000000:web:000000000000"
-  };
+  apiKey: "AIzaSyD4jbyynQJClsvPUS2El4xDSKubAsm5JdY",
+  authDomain: "ak-learning-point-coaching.firebaseapp.com",
+  projectId: "ak-learning-point-coaching",
+  storageBucket: "ak-learning-point-coaching.firebasestorage.app",
+  messagingSenderId: "311904669026",
+  appId: "1:311904669026:web:d0260394f7a3891eb2303b",
+  measurementId: "G-KTQ1C55LRM"
+};
 
   var db = null;
   if (typeof firebase !== "undefined") {
