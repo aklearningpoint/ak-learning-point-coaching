@@ -1,18 +1,18 @@
 // =========================================================================
 // ASSENT PUBLIC SCHOOL - 100% FIREBASE FIRESTORE & GMAIL AUTH ENGINE
-// File: school/js/school-db.js
+// File: school/js/school-db.js (Connected to ak-learning-point-coaching)
 // =========================================================================
 
 (function() {
-  var FIREBASE_CONFIG = window.APS_FIREBASE_CONFIG || {
-  apiKey: "AIzaSyD4jbyynQJClsvPUS2El4xDSKubAsm5JdY",
-  authDomain: "ak-learning-point-coaching.firebaseapp.com",
-  projectId: "ak-learning-point-coaching",
-  storageBucket: "ak-learning-point-coaching.firebasestorage.app",
-  messagingSenderId: "311904669026",
-  appId: "1:311904669026:web:d0260394f7a3891eb2303b",
-  measurementId: "G-KTQ1C55LRM"
-};
+  var FIREBASE_CONFIG = {
+    apiKey: "AIzaSyD4jbyynQJClsvPUS2El4xDSKubAsm5JdY",
+    authDomain: "ak-learning-point-coaching.firebaseapp.com",
+    projectId: "ak-learning-point-coaching",
+    storageBucket: "ak-learning-point-coaching.firebasestorage.app",
+    messagingSenderId: "311904669026",
+    appId: "1:311904669026:web:d0260394f7a3891eb2303b",
+    measurementId: "G-KTQ1C55LRM"
+  };
 
   // Director / Super Admin Master Emails (Always Allowed)
   var SUPER_ADMIN_EMAILS = [
@@ -25,9 +25,7 @@
 
   if (typeof firebase !== "undefined") {
     if (!firebase.apps || firebase.apps.length === 0) {
-      if (FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "YOUR_FIREBASE_API_KEY") {
-        firebase.initializeApp(FIREBASE_CONFIG);
-      }
+      firebase.initializeApp(FIREBASE_CONFIG);
     }
     if (firebase.apps && firebase.apps.length > 0) {
       db = firebase.firestore();
@@ -120,7 +118,7 @@
     // ---------------------------------------------------------
     loginTeacherWithGmail: async function(requestedPortal) {
       if (!auth) {
-        return { ok: false, msg: "Firebase Auth load nahi hua hai. Kripya Firebase SDK & Config check karein." };
+        return { ok: false, msg: "Firebase Auth SDK load nahi hua hai." };
       }
       try {
         var provider = new firebase.auth.GoogleAuthProvider();
@@ -128,7 +126,6 @@
         var user = cred.user;
         var email = String(user.email || "").toLowerCase().trim();
 
-        // Check Super Admin whitelist first
         if (SUPER_ADMIN_EMAILS.indexOf(email) !== -1) {
           var adminSess = {
             name: user.displayName || "Director / Admin",
@@ -142,7 +139,6 @@
           return { ok: true, session: adminSess };
         }
 
-        // Check verified teachers in Firestore
         var matchedTeacher = null;
         if (db) {
           var snap = await db.collection("school_teachers").where("email", "==", email).limit(1).get();
@@ -184,7 +180,7 @@
         localStorage.setItem("aps_teacher_persistent_session", JSON.stringify(sess));
         return { ok: true, session: sess };
       } catch (err) {
-        return { ok: false, msg: "Google Sign-In cancelled ya error: " + err.message };
+        return { ok: false, msg: "Google Sign-In error: " + err.message };
       }
     },
 
