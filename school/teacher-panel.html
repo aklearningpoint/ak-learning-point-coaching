@@ -8,19 +8,48 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- Direct A4 PDF Generator Library -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    /* FORCE HIDE AUTH GATE AFTER LOGIN */
+    #teacherAuthGate.hidden-gate,
+    .auth-gate-box.hidden-gate {
+      display: none !important;
+      visibility: hidden !important;
+      height: 0 !important;
+      overflow: hidden !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+  </style>
 </head>
 <body class="school-bg">
 
-  <!-- Master Password Protection Gate -->
+  <!-- Role-Based Faculty Identification Gate (School vs Coaching Isolation) -->
   <div id="teacherAuthGate" class="auth-gate-box">
     <div class="auth-card">
       <i class="fa fa-user-shield auth-icon-lock"></i>
-      <h2>Teacher / Admin Login</h2>
-      <p>Enter administrative access key</p>
-      <div class="form-group">
-        <input type="password" id="teacherPassInput" class="input-ctrl" placeholder="Password" autocomplete="new-password">
+      <h2>Faculty & Admin Login</h2>
+      <p>Select your institute to verify access permissions</p>
+
+      <div class="form-group" style="text-align:left;">
+        <label style="font-size:12px; font-weight:700;">Select Institute Portal:</label>
+        <select id="teacherInstituteRole" class="input-ctrl">
+          <option value="school">Assent Public School (School Tools)</option>
+          <option value="coaching">AK Learning Point (Coaching Portal)</option>
+        </select>
       </div>
-      <button onclick="verifyTeacherAccess()" class="btn-gold-wide">Access Panel</button>
+
+      <div class="form-group" style="text-align:left;">
+        <label style="font-size:12px; font-weight:700;">Teacher Name:</label>
+        <input type="text" id="teacherDisplayName" class="input-ctrl" placeholder="e.g. G. K. Thakur / Teacher Name">
+      </div>
+
+      <div class="form-group" style="text-align:left;">
+        <label style="font-size:12px; font-weight:700;">Access Key / Password:</label>
+        <input type="password" id="teacherPassInput" class="input-ctrl" placeholder="Enter Access Key" autocomplete="new-password" onkeydown="if(event.key==='Enter') handleVerifiedRoleLogin();">
+      </div>
+
+      <button onclick="handleVerifiedRoleLogin()" class="btn-gold-wide">Verify & Enter Panel</button>
       <a href="index.html" class="text-link mt-2"><i class="fa fa-arrow-left"></i> Back to School Home</a>
     </div>
   </div>
@@ -30,12 +59,12 @@
     <header class="panel-top-bar">
       <div>
         <h2><i class="fa fa-chalkboard-teacher"></i> Teacher Control Panel</h2>
-        <small>Assent Public School Administration</small>
+        <small id="loggedTeacherBadge">Assent Public School Administration</small>
       </div>
       <div class="header-actions">
         <a href="marks-tabulation.html" class="btn-nav-socket"><i class="fa fa-table"></i> Marks Register</a>
         <a href="question-paper.html" class="btn-nav-socket"><i class="fa fa-file-alt"></i> Question Paper</a>
-        <button onclick="logoutTeacher()" class="btn-sm-danger"><i class="fa fa-sign-out-alt"></i> Exit</button>
+        <button onclick="logoutSchoolTeacher()" class="btn-sm-danger"><i class="fa fa-sign-out-alt"></i> Exit</button>
       </div>
     </header>
 
@@ -45,8 +74,9 @@
       <button class="t-tab" onclick="switchAdminTab('tabManage')"><i class="fa fa-users-cog"></i> Manage Students</button>
       <button class="t-tab" onclick="switchAdminTab('tabFee')"><i class="fa fa-money-check-alt"></i> Update Fees</button>
       <button class="t-tab" onclick="switchAdminTab('tabPlanner')"><i class="fa fa-calendar-alt"></i> Exam Planner</button>
+      <button class="t-tab" onclick="switchAdminTab('tabChat'); initTeacherChat();"><i class="fa fa-comments"></i> Direct Chat</button>
       <button class="t-tab" onclick="switchAdminTab('tabAds')"><i class="fa fa-bullhorn"></i> Ads & Notices</button>
-      <button class="t-tab" onclick="switchAdminTab('tabMedia')"><i class="fa fa-photo-video"></i> Videos & Faculty</button>
+      <button class="t-tab" onclick="switchAdminTab('tabMedia'); if(typeof renderFacultyDirectoryAdmin==='function') renderFacultyDirectoryAdmin();"><i class="fa fa-user-tie"></i> Faculty & Videos</button>
     </nav>
 
     <!-- SECTION 1: RAPID ADMISSION (ADD STUDENTS) -->
@@ -108,7 +138,7 @@
             <option value="5">Class 5</option>
           </select>
         </div>
-        <button onclick="if(typeof SchoolDB !== 'undefined' && SchoolDB.syncFromCloud){ SchoolDB.syncFromCloud().then(renderManageStudents); } else { renderManageStudents(); }" class="btn-sm-socket" style="padding:6px 12px; cursor:pointer;"><i class="fa fa-sync-alt"></i> Refresh Data</button>
+        <button onclick="if(typeof SchoolDB !== 'undefined' && SchoolDB.syncFromCloud){ SchoolDB.syncFromCloud().then(renderManageStudents); } else { renderManageStudents(); }" class="btn-sm-socket" style="padding:6px 12px; cursor:pointer;"><i class="fa fa-sync-alt"></i> Refresh Cloud Data</button>
       </div>
       <div class="student-cards-grid" id="manageStudentsGrid"></div>
     </section>
@@ -172,12 +202,17 @@
       </div>
     </section>
 
-    <!-- SECTION 4: EXAM PLANNER (ONLY OFFICIAL 2-IN-1 A4 NOTICE & PDF GENERATOR) -->
+    <!-- SECTION 4: EXAM PLANNER (OFFICIAL 2-IN-1 A4 NOTICE & PDF GENERATOR) -->
     <section id="tabPlanner" class="admin-tab-pane">
       <div id="officialExamNoticeBuilderHost"></div>
     </section>
 
-    <!-- SECTION 5: ADS WALL & NOTICE MANAGEMENT -->
+    <!-- SECTION 5: REAL-TIME PERSONAL CHAT & MEDIA SHARE -->
+    <section id="tabChat" class="admin-tab-pane">
+      <div id="teacherDirectChatHost"></div>
+    </section>
+
+    <!-- SECTION 6: ADS WALL & NOTICE MANAGEMENT -->
     <section id="tabAds" class="admin-tab-pane">
       <div class="card-p4">
         <h3><i class="fa fa-bullhorn"></i> Live School Notice & Slide Banner</h3>
@@ -193,22 +228,80 @@
       </div>
     </section>
 
-    <!-- SECTION 6: VIDEOS & FACULTY DIRECTORY -->
+    <!-- SECTION 7: FACULTY PROFILE, DESIGNATION, CATEGORISATION & VIDEOS -->
     <section id="tabMedia" class="admin-tab-pane">
       <div class="grid-2col">
+        <!-- Faculty Profile & Categorisation Builder -->
         <div class="card-p4">
-          <h3><i class="fa fa-id-card"></i> Add Faculty Member</h3>
-          <div class="form-group"><label>Teacher Name:</label><input type="text" id="facName" class="input-ctrl"></div>
-          <div class="form-group"><label>Designation:</label><input type="text" id="facDesig" class="input-ctrl" placeholder="e.g. Senior Math Teacher"></div>
-          <div class="form-group"><label>Assigned Classes:</label><input type="text" id="facClasses" class="input-ctrl" placeholder="e.g. Class 1 to 5"></div>
-          <div class="form-group"><label>Specific Subject:</label><input type="text" id="facSubject" class="input-ctrl" placeholder="e.g. Mathematics, Science"></div>
-          <div class="form-group"><label>Teacher Photo:</label><input type="file" id="facPhoto" accept="image/*" class="input-ctrl"></div>
-          <button onclick="addFacultyMember()" class="btn-gold mt-2">Save Teacher Profile</button>
+          <h3 id="facultyFormHeading"><i class="fa fa-user-tie"></i> Create / Edit Teacher Profile & Category</h3>
+          <input type="hidden" id="facEditId" value="">
+
+          <div class="form-group">
+            <label>Teacher Full Name:</label>
+            <input type="text" id="facName" class="input-ctrl" placeholder="e.g. Govind Kumar Thakur">
+          </div>
+
+          <div class="grid-2col" style="gap:10px;">
+            <div class="form-group">
+              <label>Designation / Post:</label>
+              <select id="facDesig" class="input-ctrl">
+                <option value="Director">Director</option>
+                <option value="Principal">Principal</option>
+                <option value="Vice Principal">Vice Principal</option>
+                <option value="Senior Teacher">Senior Teacher</option>
+                <option value="Assistant Teacher" selected>Assistant Teacher</option>
+                <option value="Pre-Primary Teacher">Pre-Primary Teacher (Nur–UKG)</option>
+                <option value="Subject Specialist">Subject Specialist</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Teacher Category (Access Scope):</label>
+              <select id="facCategory" class="input-ctrl">
+                <option value="school">Assent Public School (School Only)</option>
+                <option value="coaching">AK Learning Point (Coaching Only)</option>
+                <option value="both">Both (School + Coaching)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2col" style="gap:10px;">
+            <div class="form-group">
+              <label>Assigned Classes:</label>
+              <input type="text" id="facClasses" class="input-ctrl" placeholder="e.g. Play to UKG / Class 1 to 5">
+            </div>
+            <div class="form-group">
+              <label>Specific Subjects:</label>
+              <input type="text" id="facSubject" class="input-ctrl" placeholder="e.g. Math, English, Science">
+            </div>
+          </div>
+
+          <div class="grid-2col" style="gap:10px;">
+            <div class="form-group">
+              <label>Mobile Number:</label>
+              <input type="tel" id="facMobile" class="input-ctrl" placeholder="e.g. 7739400300">
+            </div>
+            <div class="form-group">
+              <label>Personal Login PassKey:</label>
+              <input type="text" id="facPassKey" class="input-ctrl" placeholder="e.g. RAVI@APS">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Teacher Photo (Auto-Compressed):</label>
+            <input type="file" id="facPhoto" accept="image/*" class="input-ctrl">
+          </div>
+
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="button" onclick="addFacultyMember()" class="btn-gold" style="flex:1;"><i class="fa fa-save"></i> Save Teacher Profile</button>
+            <button type="button" id="btnCancelFacEdit" onclick="resetFacultyForm()" class="btn-sm-danger" style="display:none; padding:8px 14px;">Cancel</button>
+          </div>
         </div>
 
+        <!-- Study Video Lecture Publisher -->
         <div class="card-p4">
           <h3><i class="fab fa-youtube text-red"></i> Post Concept Video</h3>
-          <div class="form-group"><label>Video Title / Concept:</label><input type="text" id="vidTitle" class="input-ctrl"></div>
+          <div class="form-group"><label>Video Title / Concept:</label><input type="text" id="vidTitle" class="input-ctrl" placeholder="e.g. Simple Present Tense"></div>
           <div class="form-group"><label>Class Group:</label>
             <select id="vidClass" class="input-ctrl">
               <option value="All Classes">All Classes</option>
@@ -220,8 +313,25 @@
             </select>
           </div>
           <div class="form-group"><label>YouTube Video Link or ID:</label><input type="text" id="vidUrl" class="input-ctrl" placeholder="https://youtu.be/... or embed ID"></div>
-          <button onclick="addStudyVideo()" class="btn-gold mt-2">Post Video Lecture</button>
+          <button type="button" onclick="addStudyVideo()" class="btn-gold mt-2"><i class="fa fa-upload"></i> Post Video Lecture</button>
         </div>
+      </div>
+
+      <!-- Categorised Faculty Directory Management Table -->
+      <div class="card-p4 mt-3" style="margin-top:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <h3 style="margin:0;"><i class="fa fa-users"></i> Registered Teachers & Categorisation</h3>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label style="font-size:12px; font-weight:700;">Filter Category:</label>
+            <select id="filterFacultyCategory" onchange="renderFacultyDirectoryAdmin()" class="input-ctrl" style="padding:5px 10px; font-size:12px;">
+              <option value="all">All Categories</option>
+              <option value="school">Assent Public School</option>
+              <option value="coaching">AK Learning Point Coaching</option>
+              <option value="both">Both (School + Coaching)</option>
+            </select>
+          </div>
+        </div>
+        <div id="adminFacultyDirectoryGrid" class="student-cards-grid"></div>
       </div>
     </section>
   </div>
@@ -237,16 +347,94 @@
     </div>
   </div>
 
+  <!-- Firebase SDKs (Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
   <!-- Unified Script Chain -->
-  <script src="js/school-db.js?v=3"></script>
-  <script src="js/teacher-panel.js?v=3"></script>
-  <script src="exam-programme-notice.js?v=3" onload="if(window.ExamNoticeModule) ExamNoticeModule.init();"></script>
+  <script src="js/school-db.js?v=6"></script>
+  <script src="js/teacher-panel.js?v=6"></script>
+  <script src="exam-programme-notice.js?v=6" onload="if(window.ExamNoticeModule) ExamNoticeModule.init();"></script>
+  <script src="js/school-chat.js?v=6"></script>
+
   <script>
+    function setTeacherGateVisible(visible) {
+      var gate = document.getElementById("teacherAuthGate");
+      if (!gate) return;
+      if (visible) {
+        gate.classList.remove("hidden-gate");
+        gate.style.setProperty("display", "flex", "important");
+      } else {
+        gate.classList.add("hidden-gate");
+        gate.style.setProperty("display", "none", "important");
+      }
+    }
+
+    async function handleVerifiedRoleLogin() {
+      var role = document.getElementById("teacherInstituteRole").value;
+      var tName = document.getElementById("teacherDisplayName").value.trim() || "School Faculty";
+      var pass = document.getElementById("teacherPassInput").value;
+
+      if (typeof SchoolDB !== "undefined" && typeof SchoolDB.verifyTeacherRole === "function") {
+        var res = await SchoolDB.verifyTeacherRole(role, tName, pass);
+        if (!res.ok) {
+          alert(res.msg);
+          return;
+        }
+        if (res.session.role === "coaching") {
+          alert("Verified as AK Learning Point Coaching Faculty! Redirecting to Coaching Portal...");
+          window.location.href = "../index.html";
+          return;
+        }
+        setTeacherGateVisible(false);
+        document.getElementById("teacherWorkspace").style.display = "block";
+        window.scrollTo(0, 0);
+        var badge = document.getElementById("loggedTeacherBadge");
+        if (badge) badge.innerText = "Logged in: " + res.session.name + " (Assent Public School)";
+        if (typeof renderManageStudents === "function") renderManageStudents();
+        if (typeof renderFacultyDirectoryAdmin === "function") renderFacultyDirectoryAdmin();
+        if (window.ExamNoticeModule) ExamNoticeModule.init();
+      } else {
+        verifyTeacherAccess();
+      }
+    }
+
+    function logoutSchoolTeacher() {
+      sessionStorage.removeItem("aps_teacher_session");
+      document.getElementById("teacherPassInput").value = "";
+      document.getElementById("teacherWorkspace").style.display = "none";
+      setTeacherGateVisible(true);
+    }
+
+    function initTeacherChat() {
+      var sess = (typeof SchoolDB !== "undefined" && SchoolDB.getTeacherSession()) || { name: "School Teacher", role: "school" };
+      if (window.SchoolChatWidget) {
+        window.SchoolChatWidget.mount("teacherDirectChatHost", {
+          name: sess.name,
+          role: "Teacher"
+        });
+      }
+    }
+
     document.addEventListener("click", function(e) {
       if (e.target && e.target.closest && e.target.closest("[onclick*='tabPlanner']")) {
         setTimeout(function() {
           if (window.ExamNoticeModule) ExamNoticeModule.init();
         }, 50);
+      }
+    });
+
+    window.addEventListener("DOMContentLoaded", function() {
+      if (typeof SchoolDB !== "undefined" && typeof SchoolDB.getTeacherSession === "function") {
+        var sess = SchoolDB.getTeacherSession();
+        if (sess && (sess.role === "school" || sess.role === "both")) {
+          setTeacherGateVisible(false);
+          document.getElementById("teacherWorkspace").style.display = "block";
+          var badge = document.getElementById("loggedTeacherBadge");
+          if (badge) badge.innerText = "Logged in: " + sess.name + " (Assent Public School)";
+          if (typeof renderManageStudents === "function") renderManageStudents();
+          if (typeof renderFacultyDirectoryAdmin === "function") renderFacultyDirectoryAdmin();
+        }
       }
     });
   </script>
