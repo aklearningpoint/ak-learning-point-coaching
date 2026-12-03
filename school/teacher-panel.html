@@ -6,7 +6,6 @@
   <title>Teacher Panel - Assent Public School</title>
   <link rel="stylesheet" href="css/school-theme.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <!-- Direct A4 PDF Generator Library -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
@@ -20,16 +19,37 @@
       margin: 0 !important;
       padding: 0 !important;
     }
+    .btn-google-signin {
+      width: 100%;
+      background: #ffffff;
+      color: #0f172a;
+      border: 1.5px solid #cbd5e1;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+      transition: 0.2s;
+    }
+    .btn-google-signin:hover {
+      background: #f8fafc;
+      border-color: #2563eb;
+    }
   </style>
 </head>
 <body class="school-bg">
 
-  <!-- Role-Based Faculty Identification Gate (School vs Coaching Isolation) -->
+  <!-- Gmail-Based Faculty Identification Gate (No PassKey Needed for Verified Gmail) -->
   <div id="teacherAuthGate" class="auth-gate-box">
     <div class="auth-card">
       <i class="fa fa-user-shield auth-icon-lock"></i>
       <h2>Faculty & Admin Login</h2>
-      <p>Select your institute to verify access permissions</p>
+      <p>Sign in with your Admin-verified Gmail account</p>
 
       <div class="form-group" style="text-align:left;">
         <label style="font-size:12px; font-weight:700;">Select Institute Portal:</label>
@@ -39,17 +59,21 @@
         </select>
       </div>
 
-      <div class="form-group" style="text-align:left;">
-        <label style="font-size:12px; font-weight:700;">Teacher Name:</label>
-        <input type="text" id="teacherDisplayName" class="input-ctrl" placeholder="e.g. G. K. Thakur / Teacher Name">
+      <button type="button" onclick="handleGoogleTeacherLogin()" class="btn-google-signin mt-2">
+        <i class="fab fa-google" style="color:#ea4335; font-size:16px;"></i>
+        <span>Continue with Google (Verified Gmail)</span>
+      </button>
+
+      <div style="margin:14px 0; font-size:11.5px; color:#64748b; border-top:1px dashed #cbd5e1; padding-top:10px;">
+        <details>
+          <summary style="cursor:pointer; font-weight:700;">Emergency Master Key Fallback</summary>
+          <div style="margin-top:8px;">
+            <input type="password" id="teacherPassInput" class="input-ctrl" placeholder="Master Key" autocomplete="new-password" onkeydown="if(event.key==='Enter') verifyTeacherAccess();">
+            <button type="button" onclick="verifyTeacherAccess()" class="btn-gold-wide mt-2">Unlock with Key</button>
+          </div>
+        </details>
       </div>
 
-      <div class="form-group" style="text-align:left;">
-        <label style="font-size:12px; font-weight:700;">Access Key / Password:</label>
-        <input type="password" id="teacherPassInput" class="input-ctrl" placeholder="Enter Access Key" autocomplete="new-password" onkeydown="if(event.key==='Enter') handleVerifiedRoleLogin();">
-      </div>
-
-      <button onclick="handleVerifiedRoleLogin()" class="btn-gold-wide">Verify & Enter Panel</button>
       <a href="index.html" class="text-link mt-2"><i class="fa fa-arrow-left"></i> Back to School Home</a>
     </div>
   </div>
@@ -79,7 +103,7 @@
       <button class="t-tab" onclick="switchAdminTab('tabMedia'); if(typeof renderFacultyDirectoryAdmin==='function') renderFacultyDirectoryAdmin();"><i class="fa fa-user-tie"></i> Faculty & Videos</button>
     </nav>
 
-    <!-- SECTION 1: RAPID ADMISSION (ADD STUDENTS) -->
+    <!-- SECTION 1: RAPID ADMISSION -->
     <section id="tabAddRapid" class="admin-tab-pane active">
       <div class="control-box-gold">
         <h3><i class="fa fa-bolt"></i> Rapid Student Admission</h3>
@@ -121,7 +145,7 @@
       </div>
     </section>
 
-    <!-- SECTION 2: MANAGE STUDENTS & SOFT DELETE -->
+    <!-- SECTION 2: MANAGE STUDENTS -->
     <section id="tabManage" class="admin-tab-pane">
       <div class="filter-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div style="display:flex; align-items:center; gap:8px;">
@@ -143,7 +167,7 @@
       <div class="student-cards-grid" id="manageStudentsGrid"></div>
     </section>
 
-    <!-- SECTION 3: UPDATE FEES (ROLL VS SIBLINGS REGISTER NO) -->
+    <!-- SECTION 3: UPDATE FEES -->
     <section id="tabFee" class="admin-tab-pane">
       <div class="fee-search-container card-p4">
         <h3><i class="fa fa-coins"></i> Student Fee Collection & Ledger</h3>
@@ -202,7 +226,7 @@
       </div>
     </section>
 
-    <!-- SECTION 4: EXAM PLANNER (OFFICIAL 2-IN-1 A4 NOTICE & PDF GENERATOR) -->
+    <!-- SECTION 4: EXAM PLANNER -->
     <section id="tabPlanner" class="admin-tab-pane">
       <div id="officialExamNoticeBuilderHost"></div>
     </section>
@@ -228,17 +252,21 @@
       </div>
     </section>
 
-    <!-- SECTION 7: FACULTY PROFILE, DESIGNATION, CATEGORISATION & VIDEOS -->
+    <!-- SECTION 7: FACULTY PROFILE, GMAIL VERIFICATION, CATEGORISATION & VIDEOS -->
     <section id="tabMedia" class="admin-tab-pane">
       <div class="grid-2col">
-        <!-- Faculty Profile & Categorisation Builder -->
         <div class="card-p4">
-          <h3 id="facultyFormHeading"><i class="fa fa-user-tie"></i> Create / Edit Teacher Profile & Category</h3>
+          <h3 id="facultyFormHeading"><i class="fa fa-user-tie"></i> Create / Verify Teacher Profile</h3>
           <input type="hidden" id="facEditId" value="">
 
           <div class="form-group">
             <label>Teacher Full Name:</label>
             <input type="text" id="facName" class="input-ctrl" placeholder="e.g. Govind Kumar Thakur">
+          </div>
+
+          <div class="form-group">
+            <label>Teacher Verified Gmail (For 1-Click Login):</label>
+            <input type="email" id="facEmail" class="input-ctrl" placeholder="e.g. teachername@gmail.com">
           </div>
 
           <div class="grid-2col" style="gap:10px;">
@@ -282,23 +310,17 @@
               <input type="tel" id="facMobile" class="input-ctrl" placeholder="e.g. 7739400300">
             </div>
             <div class="form-group">
-              <label>Personal Login PassKey:</label>
-              <input type="text" id="facPassKey" class="input-ctrl" placeholder="e.g. RAVI@APS">
+              <label>Teacher Photo (Auto-Compressed):</label>
+              <input type="file" id="facPhoto" accept="image/*" class="input-ctrl">
             </div>
           </div>
 
-          <div class="form-group">
-            <label>Teacher Photo (Auto-Compressed):</label>
-            <input type="file" id="facPhoto" accept="image/*" class="input-ctrl">
-          </div>
-
           <div style="display:flex; gap:8px; margin-top:10px;">
-            <button type="button" onclick="addFacultyMember()" class="btn-gold" style="flex:1;"><i class="fa fa-save"></i> Save Teacher Profile</button>
+            <button type="button" onclick="addFacultyMember()" class="btn-gold" style="flex:1;"><i class="fa fa-save"></i> Save & Authorize Gmail</button>
             <button type="button" id="btnCancelFacEdit" onclick="resetFacultyForm()" class="btn-sm-danger" style="display:none; padding:8px 14px;">Cancel</button>
           </div>
         </div>
 
-        <!-- Study Video Lecture Publisher -->
         <div class="card-p4">
           <h3><i class="fab fa-youtube text-red"></i> Post Concept Video</h3>
           <div class="form-group"><label>Video Title / Concept:</label><input type="text" id="vidTitle" class="input-ctrl" placeholder="e.g. Simple Present Tense"></div>
@@ -320,7 +342,7 @@
       <!-- Categorised Faculty Directory Management Table -->
       <div class="card-p4 mt-3" style="margin-top:18px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-          <h3 style="margin:0;"><i class="fa fa-users"></i> Registered Teachers & Categorisation</h3>
+          <h3 style="margin:0;"><i class="fa fa-users"></i> Authorized Teachers & Categorisation</h3>
           <div style="display:flex; gap:8px; align-items:center;">
             <label style="font-size:12px; font-weight:700;">Filter Category:</label>
             <select id="filterFacultyCategory" onchange="renderFacultyDirectoryAdmin()" class="input-ctrl" style="padding:5px 10px; font-size:12px;">
@@ -347,15 +369,16 @@
     </div>
   </div>
 
-  <!-- Firebase SDKs (Compat) -->
+  <!-- Firebase SDKs (App + Auth + Firestore) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
   <!-- Unified Script Chain -->
-  <script src="js/school-db.js?v=6"></script>
-  <script src="js/teacher-panel.js?v=6"></script>
-  <script src="exam-programme-notice.js?v=6" onload="if(window.ExamNoticeModule) ExamNoticeModule.init();"></script>
-  <script src="js/school-chat.js?v=6"></script>
+  <script src="js/school-db.js?v=7"></script>
+  <script src="js/teacher-panel.js?v=7"></script>
+  <script src="exam-programme-notice.js?v=7" onload="if(window.ExamNoticeModule) ExamNoticeModule.init();"></script>
+  <script src="js/school-chat.js?v=7"></script>
 
   <script>
     function setTeacherGateVisible(visible) {
@@ -370,38 +393,33 @@
       }
     }
 
-    async function handleVerifiedRoleLogin() {
-      var role = document.getElementById("teacherInstituteRole").value;
-      var tName = document.getElementById("teacherDisplayName").value.trim() || "School Faculty";
-      var pass = document.getElementById("teacherPassInput").value;
-
-      if (typeof SchoolDB !== "undefined" && typeof SchoolDB.verifyTeacherRole === "function") {
-        var res = await SchoolDB.verifyTeacherRole(role, tName, pass);
-        if (!res.ok) {
-          alert(res.msg);
-          return;
-        }
-        if (res.session.role === "coaching") {
-          alert("Verified as AK Learning Point Coaching Faculty! Redirecting to Coaching Portal...");
-          window.location.href = "../index.html";
-          return;
-        }
-        setTeacherGateVisible(false);
-        document.getElementById("teacherWorkspace").style.display = "block";
-        window.scrollTo(0, 0);
-        var badge = document.getElementById("loggedTeacherBadge");
-        if (badge) badge.innerText = "Logged in: " + res.session.name + " (Assent Public School)";
-        if (typeof renderManageStudents === "function") renderManageStudents();
-        if (typeof renderFacultyDirectoryAdmin === "function") renderFacultyDirectoryAdmin();
-        if (window.ExamNoticeModule) ExamNoticeModule.init();
-      } else {
-        verifyTeacherAccess();
+    async function handleGoogleTeacherLogin() {
+      var portal = document.getElementById("teacherInstituteRole").value;
+      var res = await SchoolDB.loginTeacherWithGmail(portal);
+      if (!res.ok) {
+        alert(res.msg);
+        return;
       }
+
+      if (portal === "coaching") {
+        window.location.href = "../index.html";
+        return;
+      }
+
+      setTeacherGateVisible(false);
+      document.getElementById("teacherWorkspace").style.display = "block";
+      window.scrollTo(0, 0);
+      var badge = document.getElementById("loggedTeacherBadge");
+      if (badge) badge.innerText = "Verified: " + res.session.name + " (" + res.session.email + ")";
+      if (typeof renderManageStudents === "function") renderManageStudents();
+      if (typeof renderFacultyDirectoryAdmin === "function") renderFacultyDirectoryAdmin();
+      if (window.ExamNoticeModule) ExamNoticeModule.init();
     }
 
-    function logoutSchoolTeacher() {
-      sessionStorage.removeItem("aps_teacher_session");
-      document.getElementById("teacherPassInput").value = "";
+    async function logoutSchoolTeacher() {
+      if (typeof SchoolDB !== "undefined" && SchoolDB.logoutTeacherSession) {
+        await SchoolDB.logoutTeacherSession();
+      }
       document.getElementById("teacherWorkspace").style.display = "none";
       setTeacherGateVisible(true);
     }
@@ -431,7 +449,7 @@
           setTeacherGateVisible(false);
           document.getElementById("teacherWorkspace").style.display = "block";
           var badge = document.getElementById("loggedTeacherBadge");
-          if (badge) badge.innerText = "Logged in: " + sess.name + " (Assent Public School)";
+          if (badge) badge.innerText = "Verified: " + sess.name + (sess.email ? " (" + sess.email + ")" : "");
           if (typeof renderManageStudents === "function") renderManageStudents();
           if (typeof renderFacultyDirectoryAdmin === "function") renderFacultyDirectoryAdmin();
         }
