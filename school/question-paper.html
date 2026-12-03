@@ -3,246 +3,625 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Question Paper Generator - Assent Public School</title>
+  <title>Question Paper & Drawing Generator - Assent Public School</title>
   <link rel="stylesheet" href="css/school-theme.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
   <style>
-    /* Question Paper Print Layout Styling */
-    .qp-sheet {
+    .qp-builder-wrap {
+      max-width: 1020px;
+      margin: 16px auto;
+      padding: 0 12px;
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }
+    .qp-card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 18px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      margin-bottom: 18px;
+    }
+    .qp-grid-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .qp-textarea {
+      width: 100%;
+      min-height: 210px;
+      padding: 12px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 8px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      box-sizing: border-box;
+    }
+    .preset-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .btn-preset {
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-preset:hover {
+      background: #dbeafe;
+      border-color: #2563eb;
+      color: #1e3a8a;
+    }
+
+    /* OFFICIAL ASSENT PUBLIC SCHOOL PAPER SHEET */
+    .eco-paper-sheet {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto 14px auto;
       background: #ffffff;
       color: #000000;
-      padding: 12mm 15mm;
-      width: 100%;
-      max-width: 820px;
-      margin: 20px auto;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-      border: 1px solid #cbd5e1;
-      font-family: "Times New Roman", Times, serif;
+      border: 2.5px solid #000;
+      padding: 14px 18px;
+      box-sizing: border-box;
+      font-family: 'Times New Roman', serif;
+      font-size: 13.5px;
+      line-height: 1.35;
     }
-    .qp-header {
+    .eco-header {
       text-align: center;
       border-bottom: 2px solid #000;
       padding-bottom: 6px;
       margin-bottom: 8px;
+      position: relative;
     }
-    .qp-header h2 {
-      font-size: 1.6rem;
+    .eco-header h1 {
       margin: 0;
-      font-weight: bold;
-      letter-spacing: 0.5px;
+      font-size: 21px;
+      font-family: Arial, sans-serif;
+      font-weight: 900;
+      letter-spacing: 0.6px;
       text-transform: uppercase;
     }
-    .qp-header p {
-      margin: 2px 0;
-      font-size: 0.9rem;
+    .eco-header .sub-loc {
+      font-size: 11px;
+      font-family: Arial, sans-serif;
+      font-weight: 700;
+      margin-top: 2px;
     }
-    .qp-header .exam-term-badge {
-      font-size: 1.05rem;
-      font-weight: bold;
+    .eco-term-pill {
+      display: inline-block;
+      border: 1.5px solid #000;
+      padding: 2px 14px;
+      font-family: Arial, sans-serif;
+      font-size: 11.5px;
+      font-weight: 800;
       text-transform: uppercase;
+      margin-top: 4px;
+      border-radius: 12px;
+    }
+    .eco-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      font-weight: bold;
+      font-family: Arial, sans-serif;
+      font-size: 12px;
+      border-bottom: 1.5px solid #000;
+      padding: 4px 2px;
+      margin-bottom: 6px;
+    }
+    .eco-student-line {
+      font-size: 12px;
+      font-family: Arial, sans-serif;
+      margin-bottom: 10px;
+      border-bottom: 1px dashed #64748b;
+      padding-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .eco-two-col-body {
+      column-count: 2;
+      column-gap: 22px;
+      column-rule: 1px solid #94a3b8;
+    }
+    .eco-section-block {
+      break-inside: avoid;
+      margin-bottom: 11px;
+    }
+    .eco-sec-title {
+      font-weight: 800;
+      font-family: Arial, sans-serif;
+      font-size: 12.5px;
+      border-bottom: 1px solid #000;
+      padding-bottom: 2px;
+      margin-bottom: 5px;
+    }
+    .eco-q-list {
+      margin: 0;
+      padding-left: 18px;
+    }
+    .eco-q-list li {
+      margin-bottom: 3px;
+    }
+    .eco-inline-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 3px 10px;
+      padding-left: 6px;
+    }
+    .eco-match-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
       margin-top: 3px;
     }
-    .qp-meta-grid {
+    .eco-match-table td {
+      border: 1px solid #000;
+      padding: 3px 8px;
+    }
+
+    /* LARGE HOLLOW OUTLINE LETTERS / VARNMALA / NUMBERS FOR COLORING */
+    .hollow-color-row {
       display: flex;
-      justify-content: space-between;
-      font-size: 0.95rem;
-      font-weight: bold;
-      border-bottom: 1px solid #000;
-      padding: 4px 0 6px 0;
+      justify-content: space-around;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 10px 6px;
+      border: 1.5px dashed #64748b;
+      border-radius: 8px;
+      margin: 6px 0;
+      background: #ffffff;
     }
-    .qp-candidate-strip {
+    .hollow-glyph {
+      font-family: Arial, 'Noto Sans Devanagari', sans-serif;
+      font-size: 74px;
+      font-weight: 900;
+      line-height: 1.05;
+      color: #ffffff;
+      -webkit-text-stroke: 2.5px #000000;
+      text-shadow: 0 0 1px #000;
+      letter-spacing: 2px;
+      user-select: none;
+    }
+
+    /* DRAWING COLORING CANVAS BOX */
+    .drawing-frame-box {
+      border: 2px solid #000;
+      border-radius: 8px;
+      min-height: 250px;
       display: flex;
-      justify-content: space-between;
-      border-bottom: 2px solid #000;
-      padding: 6px 0;
-      font-size: 0.92rem;
-      font-weight: bold;
-      margin-bottom: 12px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      margin-top: 6px;
+      background: #ffffff;
     }
-    .qp-instructions {
-      font-style: italic;
-      font-size: 0.88rem;
-      margin-bottom: 12px;
-      border-bottom: 1px dashed #666;
-      padding-bottom: 4px;
+    .drawing-frame-box img {
+      max-width: 92%;
+      max-height: 290px;
+      object-fit: contain;
+      filter: grayscale(100%) contrast(135%);
     }
-    .qp-body {
-      font-size: 0.96rem;
-      line-height: 1.45;
-    }
-    .qp-parent-q {
-      margin-bottom: 10px;
-      page-break-inside: avoid;
-    }
-    .qp-parent-title {
-      font-weight: bold;
-      display: flex;
-      justify-content: space-between;
-    }
-    .qp-sub-list {
-      margin: 4px 0 6px 20px;
-      padding-left: 0;
-    }
-    .qp-sub-list.two-col-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 3px 20px;
-      list-style-position: inside;
-      margin-left: 10px;
-    }
-    .qp-sub-item {
-      margin-bottom: 3px;
+    .scissor-cut-line {
+      max-width: 780px;
+      margin: 10px auto;
+      border-top: 1.5px dashed #000;
+      text-align: center;
+      font-size: 11px;
+      font-family: Arial, sans-serif;
     }
 
     @media print {
-      @page {
-        size: A4 portrait;
-        margin: 8mm 10mm;
-      }
-      body {
-        background: #fff !important;
-        margin: 0;
-        padding: 0;
-      }
-      body * {
-        visibility: hidden;
-      }
-      #printablePaperArea, #printablePaperArea * {
-        visibility: visible;
-      }
-      #printablePaperArea {
+      body * { visibility: hidden; }
+      #ecoPaperPreviewArea, #ecoPaperPreviewArea * { visibility: visible; }
+      #ecoPaperPreviewArea {
         position: absolute;
         left: 0;
         top: 0;
         width: 100%;
-        max-width: 100%;
-        box-shadow: none;
-        border: none;
-        padding: 0;
-        margin: 0;
       }
-      .no-print {
-        display: none !important;
-      }
+      .no-print { display: none !important; }
     }
   </style>
 </head>
 <body class="school-bg">
 
-  <!-- Navigation Bar -->
-  <header class="top-nav-bar no-print">
-    <div class="nav-left">
-      <a href="teacher-panel.html" class="nav-btn-home"><i class="fa fa-arrow-left"></i> Teacher Panel</a>
-      <a href="index.html" class="nav-btn-home"><i class="fa fa-school"></i> School Hub</a>
-    </div>
-    <span class="managed-tag">Print-Ready Question Paper Engine</span>
-  </header>
-
-  <div class="admin-workspace-container no-print">
-    <div class="panel-header-row">
-      <div>
-        <h2><i class="fa fa-file-signature text-gold"></i> Question Paper Generator</h2>
-        <small>Automatic Sequence Parser • Strict Formatting • Print-Ready A4</small>
-      </div>
-      <div>
-        <button onclick="window.print()" class="btn-gold"><i class="fa fa-print"></i> Print Paper (A4 Portrait)</button>
-      </div>
-    </div>
-
-    <!-- Paper Controls -->
-    <div class="control-box-gold mt-3">
-      <div class="grid-4col">
+  <div class="qp-builder-wrap">
+    <div class="qp-card no-print">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <div>
-          <label>Class:</label>
-          <select id="qpClass" class="input-ctrl" onchange="syncPaperMeta()">
+          <h2 style="margin:0; color:#0f172a;"><i class="fa fa-file-signature" style="color:#1e3a8a;"></i> Smart Question Paper & Drawing Builder</h2>
+          <small style="color:#475569;">Paste questions directly • Use <code>COLOR: A B C</code> for large outline letters • Upload or pick Drawing coloring outlines</small>
+        </div>
+        <a href="teacher-panel.html" class="btn-sm-socket" style="text-decoration:none; padding:6px 12px;"><i class="fa fa-arrow-left"></i> Back to Panel</a>
+      </div>
+
+      <!-- Header Settings -->
+      <div class="qp-grid-meta">
+        <div>
+          <label style="font-size:12px; font-weight:700;">Examination:</label>
+          <select id="qpTerm" class="input-ctrl" onchange="renderEcoPaper()">
+            <option value="Term-I Examination 2026-27">Term-I Examination 2026-27</option>
+            <option value="Term-II Examination 2026-27" selected>Term-II Examination 2026-27</option>
+            <option value="Annual Examination 2026-27">Annual Examination 2026-27</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:700;">Class:</label>
+          <select id="qpClass" class="input-ctrl" onchange="renderEcoPaper()">
             <option value="Nur & Play">Nur & Play</option>
             <option value="LKG">LKG</option>
             <option value="UKG">UKG</option>
-            <option value="1">Class 1</option>
-            <option value="2">Class 2</option>
-            <option value="3">Class 3</option>
-            <option value="4">Class 4</option>
-            <option value="5">Class 5</option>
+            <option value="Class 1">Class 1</option>
+            <option value="Class 2" selected>Class 2</option>
+            <option value="Class 3">Class 3</option>
+            <option value="Class 4">Class 4</option>
+            <option value="Class 5">Class 5</option>
           </select>
         </div>
         <div>
-          <label>Subject:</label>
-          <select id="qpSubject" class="input-ctrl" onchange="syncPaperMeta()">
-            <!-- Dynamic Subjects -->
-          </select>
+          <label style="font-size:12px; font-weight:700;">Subject:</label>
+          <input type="text" id="qpSubject" class="input-ctrl" value="English" oninput="renderEcoPaper()">
         </div>
         <div>
-          <label>Term:</label>
-          <select id="qpTerm" class="input-ctrl" onchange="syncPaperMeta()">
-            <option value="Term 1">Term 1</option>
-            <option value="Term 2">Term 2</option>
-            <option value="Term 3">Term 3 (Final)</option>
-          </select>
+          <label style="font-size:12px; font-weight:700;">Full Marks:</label>
+          <input type="number" id="qpMarks" class="input-ctrl" value="80" oninput="renderEcoPaper()">
         </div>
         <div>
-          <label>Time Allowed:</label>
-          <input type="text" id="qpTime" class="input-ctrl" value="2:30 Hours" oninput="syncPaperMeta()">
+          <label style="font-size:12px; font-weight:700;">Time:</label>
+          <input type="text" id="qpTime" class="input-ctrl" value="2 Hours" oninput="renderEcoPaper()">
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:700;">Paper Layout:</label>
+          <select id="qpLayoutMode" class="input-ctrl" onchange="renderEcoPaper()">
+            <option value="2col" selected>2-Column Compact (Classes 1–5)</option>
+            <option value="1col">Single Column (Pre-Primary / Drawing)</option>
+            <option value="2up">2-in-1 Half-A4 Sheet (Save 50% Paper)</option>
+          </select>
         </div>
       </div>
 
-      <div class="grid-2col mt-3">
-        <div>
-          <label>Exam Date (Auto-fetched from Planner or manual):</label>
-          <input type="text" id="qpDate" class="input-ctrl" placeholder="DD-MM-YYYY" oninput="syncPaperMeta()">
+      <!-- 1-Click Quick Templates -->
+      <div class="preset-bar">
+        <button type="button" class="btn-preset" onclick="loadSampleClass2English()"><i class="fa fa-book"></i> Class 2 English Sample</button>
+        <button type="button" class="btn-preset" onclick="loadPrePrimaryColorSample()"><i class="fa fa-paint-brush"></i> Play–UKG Outline Letters & Varnmala</button>
+        <button type="button" class="btn-preset" onclick="loadDrawingPaperSample()"><i class="fa fa-palette"></i> Drawing Paper Mode</button>
+      </div>
+
+      <!-- Drawing Image Upload & Built-in Shapes Strip -->
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <label style="font-size:12px; font-weight:700; color:#0f172a;"><i class="fa fa-image" style="color:#d97706;"></i> Coloring Image (For Drawing / Kids):</label>
+          <input type="file" id="qpDrawingFile" accept="image/*" onchange="handleDrawingImageUpload(this)" style="font-size:12px;">
+          <button type="button" onclick="clearDrawingImage()" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">Clear Image</button>
         </div>
-        <div>
-          <label>Full Marks (Auto-Detected):</label>
-          <input type="number" id="qpFullMarks" class="input-ctrl" value="100" readonly>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:11.5px; font-weight:700; color:#475569;">Built-in Outlines:</span>
+          <button type="button" class="btn-preset" onclick="setBuiltInShape('mango')">Mango</button>
+          <button type="button" class="btn-preset" onclick="setBuiltInShape('hut')">Hut / House</button>
+          <button type="button" class="btn-preset" onclick="setBuiltInShape('kite')">Kite</button>
+          <button type="button" class="btn-preset" onclick="setBuiltInShape('fish')">Fish</button>
         </div>
+      </div>
+
+      <!-- Raw Question Text Input -->
+      <textarea id="qpRawInput" class="qp-textarea" oninput="renderEcoPaper()" placeholder="Paste your questions here..."></textarea>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
+        <button type="button" onclick="downloadEcoPaperPDF()" style="background:#16a34a; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-file-pdf"></i> Download PDF</button>
+        <button type="button" onclick="window.print()" style="background:#0f172a; color:#fbbf24; border:none; padding:10px 18px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-print"></i> Print Question Paper</button>
       </div>
     </div>
 
-    <!-- Text Input Area for Parsing -->
-    <div class="card-p4 mt-3">
-      <h4><i class="fa fa-paste"></i> Paste Question Paper Text</h4>
-      <p class="subtext">Paste standard questions below. The system automatically groups sub-questions (e.g. (a), (b) or (i), (ii)) without breaking or shuffling sequences.</p>
-      <textarea id="rawQuestionText" class="input-ctrl-text" rows="8" placeholder="Question 1. Fill in the blanks: [7 x 1 = 7]&#10;(a) The sun rises in the _______.&#10;(b) Plants take in _______ gas.&#10;&#10;Question 2. Answer the following questions: [5 x 2 = 10]&#10;(a) What is photosynthesis?&#10;(b) Define carnivores."></textarea>
-      <div class="mt-2">
-        <button onclick="parseAndRenderPaper()" class="btn-action-dark"><i class="fa fa-sync-alt"></i> Format & Generate Paper Preview</button>
-      </div>
-    </div>
+    <!-- Live Paper Preview -->
+    <div id="ecoPaperPreviewArea"></div>
   </div>
 
-  <!-- PRINT-READY A4 CANVAS (Target for Screen Preview & Print) -->
-  <div class="qp-sheet" id="printablePaperArea">
-    <!-- Formal School Header -->
-    <div class="qp-header">
-      <h2>ASSENT PUBLIC SCHOOL</h2>
-      <p>Singhiya Khurd, Samastipur, Bihar - 848101</p>
-      <div class="exam-term-badge" id="previewTermBadge">EXAMINATION: TERM 1 (2026-2027)</div>
-    </div>
+  <script>
+    var uploadedDrawingDataUrl = "";
+    var activeBuiltInSvg = "";
 
-    <!-- Metadata Strip -->
-    <div class="qp-meta-grid">
-      <div>Class: <span id="previewClass">Class 1</span></div>
-      <div>Subject: <span id="previewSubject">Hindi</span></div>
-      <div>Full Marks: <span id="previewFM">100</span></div>
-      <div>Time: <span id="previewTime">2:30 Hours</span></div>
-    </div>
+    var BUILTIN_SHAPES = {
+      mango: '<svg width="230" height="210" viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg"><path d="M110,35 C155,35 180,85 160,135 C145,172 95,185 72,162 C55,145 78,125 75,95 C72,62 82,35 110,35 Z" fill="none" stroke="#000" stroke-width="3.5"/><path d="M110,35 C112,20 125,12 135,14" fill="none" stroke="#000" stroke-width="3.5"/><path d="M112,26 C135,18 155,28 148,42 C135,45 120,38 112,26 Z" fill="none" stroke="#000" stroke-width="3"/></svg>',
+      hut: '<svg width="260" height="210" viewBox="0 0 260 200" xmlns="http://www.w3.org/2000/svg"><polygon points="130,25 40,95 220,95" fill="none" stroke="#000" stroke-width="3.5"/><rect x="58" y="95" width="144" height="88" fill="none" stroke="#000" stroke-width="3.5"/><rect x="112" y="125" width="36" height="58" fill="none" stroke="#000" stroke-width="3"/><rect x="72" y="115" width="26" height="26" fill="none" stroke="#000" stroke-width="2.5"/><rect x="162" y="115" width="26" height="26" fill="none" stroke="#000" stroke-width="2.5"/><circle cx="130" cy="68" r="12" fill="none" stroke="#000" stroke-width="2.5"/></svg>',
+      kite: '<svg width="220" height="220" viewBox="0 0 220 220" xmlns="http://www.w3.org/2000/svg"><polygon points="110,18 175,90 110,165 45,90" fill="none" stroke="#000" stroke-width="3.5"/><line x1="110" y1="18" x2="110" y2="165" stroke="#000" stroke-width="2.5"/><path d="M45,90 Q110,115 175,90" fill="none" stroke="#000" stroke-width="2.5"/><polygon points="110,165 92,195 128,195" fill="none" stroke="#000" stroke-width="3"/></svg>',
+      fish: '<svg width="260" height="190" viewBox="0 0 260 190" xmlns="http://www.w3.org/2000/svg"><path d="M35,95 C75,35 165,35 200,95 C165,155 75,155 35,95 Z" fill="none" stroke="#000" stroke-width="3.5"/><polygon points="198,95 242,58 242,132" fill="none" stroke="#000" stroke-width="3.5"/><circle cx="72" cy="84" r="7" fill="none" stroke="#000" stroke-width="3"/><path d="M98,62 C106,85 106,105 98,128" fill="none" stroke="#000" stroke-width="2.5"/></svg>'
+    };
 
-    <!-- Candidate Fill Strip -->
-    <div class="qp-candidate-strip">
-      <div>Student's Name: __________________________________</div>
-      <div>Roll No: ________</div>
-      <div>Date: <span id="previewDate">___________</span></div>
-    </div>
+    var SAMPLE_CLASS2_ENGLISH = [
+      "1. Answer the following questions: [15]",
+      "Why was the little red kite afraid?",
+      "What is the golden rule?",
+      "Who were there in the bear’s family? Where did they live?",
+      "What becomes boring to play after some time?",
+      "Do you like to read books?",
+      "",
+      "2. Fill in the blanks: [10]",
+      "A book gets ________ every day.",
+      "Fairy tales make us ________.",
+      "The most interesting story is that of the ________.",
+      "Dinosaurs walk on the Earth like ________.",
+      "",
+      "3. Add -s or -es to make the plural of these: [10]",
+      "Bus | Dragon | King | Goblin | Dinosaurs | Tomato | Book | Toy | Thing | Brush",
+      "",
+      "4. Rearrange the jumbled words: [12]",
+      "Indoursa | Ripecnss | Oyts | Okobs | Radong | Ingk",
+      "",
+      "5. Match with opposite words: [12]",
+      "beautiful | cold",
+      "first | ugly",
+      "hot | downstairs",
+      "happily | last",
+      "upstairs | sadly",
+      "asleep | awake",
+      "",
+      "6. Write “T” for true and “F” for false: [10]",
+      "Goldilocks ate the porridge from papa bear’s bowl.",
+      "Goldilocks found five chairs inside the living room.",
+      "The second bed was too hard.",
+      "The bears killed Goldilocks.",
+      "It was a perfect day to fly kites.",
+      "",
+      "7. Find the odd one out: [11]",
+      "skirt | pant | cycle | shirt",
+      "spoon | fork | plate | knife",
+      "dog | cat | mouse | tree",
+      "banana | apple | guava | potato"
+    ].join("\n");
 
-    <div class="qp-instructions">
-      * All questions are compulsory. Write answers neatly in good handwriting.
-    </div>
+    var SAMPLE_PREPRIMARY_COLOR = [
+      "1. Colour the given Capital Letters neatly: [20]",
+      "COLOR: A   B   C   D",
+      "",
+      "2. Colour the Numbers & Hindi Varnmala: [20]",
+      "COLOR: 1   2   3   4",
+      "COLOR: अ   आ   इ   ई",
+      "",
+      "3. Match the same letters: [10]",
+      "A | C",
+      "B | A",
+      "C | B"
+    ].join("\n");
 
-    <!-- Generated Question Hierarchy Body -->
-    <div class="qp-body" id="previewBody">
-      <!-- Formatted Questions Inserted Here -->
-    </div>
-  </div>
+    var SAMPLE_DRAWING_PAPER = [
+      "1. Draw and colour the given picture neatly with crayons: [30]",
+      "2. Draw any two fruits (Apple, Banana) in the space below and colour them: [20]"
+    ].join("\n");
 
-  <script src="js/school-db.js"></script>
-  <script src="js/question-paper.js"></script>
+    function loadSampleClass2English() {
+      uploadedDrawingDataUrl = "";
+      activeBuiltInSvg = "";
+      document.getElementById("qpClass").value = "Class 2";
+      document.getElementById("qpSubject").value = "English";
+      document.getElementById("qpMarks").value = "80";
+      document.getElementById("qpLayoutMode").value = "2col";
+      document.getElementById("qpRawInput").value = SAMPLE_CLASS2_ENGLISH;
+      renderEcoPaper();
+    }
+
+    function loadPrePrimaryColorSample() {
+      uploadedDrawingDataUrl = "";
+      activeBuiltInSvg = "";
+      document.getElementById("qpClass").value = "Nur & Play";
+      document.getElementById("qpSubject").value = "English / Hindi";
+      document.getElementById("qpMarks").value = "50";
+      document.getElementById("qpLayoutMode").value = "1col";
+      document.getElementById("qpRawInput").value = SAMPLE_PREPRIMARY_COLOR;
+      renderEcoPaper();
+    }
+
+    function loadDrawingPaperSample() {
+      document.getElementById("qpClass").value = "Class 1";
+      document.getElementById("qpSubject").value = "Drawing";
+      document.getElementById("qpMarks").value = "50";
+      document.getElementById("qpLayoutMode").value = "2up";
+      document.getElementById("qpRawInput").value = SAMPLE_DRAWING_PAPER;
+      if (!uploadedDrawingDataUrl && !activeBuiltInSvg) {
+        activeBuiltInSvg = BUILTIN_SHAPES.mango;
+      }
+      renderEcoPaper();
+    }
+
+    function handleDrawingImageUpload(input) {
+      if (input.files && input.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function(e) {
+          uploadedDrawingDataUrl = e.target.result;
+          activeBuiltInSvg = "";
+          renderEcoPaper();
+        };
+        reader.readAsDataURL(input.files[0]);
+      }
+    }
+
+    function setBuiltInShape(key) {
+      uploadedDrawingDataUrl = "";
+      activeBuiltInSvg = BUILTIN_SHAPES[key] || "";
+      renderEcoPaper();
+    }
+
+    function clearDrawingImage() {
+      uploadedDrawingDataUrl = "";
+      activeBuiltInSvg = "";
+      var f = document.getElementById("qpDrawingFile");
+      if (f) f.value = "";
+      renderEcoPaper();
+    }
+
+    function isSectionHeading(line) {
+      return /^(\d+[\.\)]|[A-Z][\.\)])\s+/.test(line) || line.endsWith(":");
+    }
+
+    function renderHollowColorLine(rawLine) {
+      var content = rawLine.replace(/^COLOR:\s*/i, "").trim();
+      var tokens = content.split(/\s+/).filter(Boolean);
+      return '<div class="hollow-color-row">' +
+        tokens.map(function(ch) {
+          return '<span class="hollow-glyph">' + ch + '</span>';
+        }).join("") +
+      '</div>';
+    }
+
+    function buildSinglePaperMarkup() {
+      var term = document.getElementById("qpTerm").value;
+      var cls = document.getElementById("qpClass").value;
+      var subj = document.getElementById("qpSubject").value;
+      var marks = document.getElementById("qpMarks").value;
+      var time = document.getElementById("qpTime").value;
+      var layout = document.getElementById("qpLayoutMode").value;
+      var raw = document.getElementById("qpRawInput").value;
+
+      var lines = raw.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+      var sections = [];
+      var currentSec = null;
+
+      lines.forEach(function(line) {
+        if (isSectionHeading(line)) {
+          currentSec = { title: line, items: [] };
+          sections.push(currentSec);
+        } else {
+          if (!currentSec) {
+            currentSec = { title: "1. Questions:", items: [] };
+            sections.push(currentSec);
+          }
+          currentSec.items.push(line);
+        }
+      });
+
+      var sectionsHtml = sections.map(function(sec) {
+        var titleLower = sec.title.toLowerCase();
+        var bodyHtml = "";
+
+        // Check if section has COLOR: lines for big hollow outline glyphs
+        var hasColorTokens = sec.items.some(function(it) { return /^COLOR:/i.test(it); });
+
+        if (hasColorTokens) {
+          bodyHtml = sec.items.map(function(it) {
+            if (/^COLOR:/i.test(it)) return renderHollowColorLine(it);
+            return '<div style="margin:4px 0;">' + it + '</div>';
+          }).join("");
+        } else if (titleLower.indexOf("match") !== -1) {
+          bodyHtml = '<table class="eco-match-table">' +
+            sec.items.map(function(row, idx) {
+              var parts = row.split("|").map(function(p) { return p.trim(); });
+              return '<tr><td>(' + (idx + 1) + ') ' + (parts[0] || '') + '</td><td>' + (parts[1] || '') + '</td></tr>';
+            }).join("") +
+          '</table>';
+        } else if (titleLower.indexOf("odd one") !== -1) {
+          bodyHtml = '<ol class="eco-q-list">' +
+            sec.items.map(function(row) {
+              var opts = row.split("|").map(function(p) { return p.trim(); }).join(" &nbsp;/&nbsp; ");
+              return '<li>' + opts + '</li>';
+            }).join("") +
+          '</ol>';
+        } else if (sec.items.length === 1 && sec.items[0].indexOf("|") !== -1) {
+          var words = sec.items[0].split("|").map(function(w) { return w.trim(); }).filter(Boolean);
+          bodyHtml = '<div class="eco-inline-grid">' +
+            words.map(function(w, i) {
+              return '<div>(' + (i + 1) + ') ' + w + ' = ________</div>';
+            }).join("") +
+          '</div>';
+        } else if (titleLower.indexOf("true") !== -1 || titleLower.indexOf("false") !== -1) {
+          bodyHtml = '<ol class="eco-q-list">' +
+            sec.items.map(function(q) {
+              return '<li>' + q + ' <b>[ &nbsp;&nbsp; ]</b></li>';
+            }).join("") +
+          '</ol>';
+        } else {
+          bodyHtml = '<ol class="eco-q-list">' +
+            sec.items.map(function(q) { return '<li>' + q + '</li>'; }).join("") +
+          '</ol>';
+        }
+
+        return '<div class="eco-section-block">' +
+          '<div class="eco-sec-title">' + sec.title + '</div>' +
+          bodyHtml +
+        '</div>';
+      }).join("");
+
+      // Optional Drawing / Coloring Image Box
+      var drawingHtml = "";
+      if (uploadedDrawingDataUrl) {
+        drawingHtml =
+          '<div class="drawing-frame-box">' +
+            '<img src="' + uploadedDrawingDataUrl + '" alt="Coloring Picture">' +
+          '</div>';
+      } else if (activeBuiltInSvg) {
+        drawingHtml =
+          '<div class="drawing-frame-box">' +
+            activeBuiltInSvg +
+          '</div>';
+      }
+
+      return '<div class="eco-paper-sheet">' +
+        '<div class="eco-header">' +
+          '<h1>ASSENT PUBLIC SCHOOL</h1>' +
+          '<div class="sub-loc">Singhiya Khurd, Samastipur, Bihar - 848113</div>' +
+          '<div class="eco-term-pill">' + term + '</div>' +
+        '</div>' +
+        '<div class="eco-meta-bar">' +
+          '<span>Class: ' + cls + '</span>' +
+          '<span>Subject: ' + subj + '</span>' +
+          '<span>Time: ' + time + '</span>' +
+          '<span>Full Marks: ' + marks + '</span>' +
+        '</div>' +
+        '<div class="eco-student-line">' +
+          '<span><b>Student Name:</b> ________________________</span>' +
+          '<span><b>Roll No:</b> _______</span>' +
+          '<span><b>Date:</b> ___/___/2026</span>' +
+        '</div>' +
+        '<div class="' + (layout === '2col' ? 'eco-two-col-body' : '') + '">' +
+          sectionsHtml +
+        '</div>' +
+        drawingHtml +
+      '</div>';
+    }
+
+    function renderEcoPaper() {
+      var layout = document.getElementById("qpLayoutMode").value;
+      var preview = document.getElementById("ecoPaperPreviewArea");
+      var singleSheet = buildSinglePaperMarkup();
+
+      if (layout === "2up") {
+        preview.innerHTML =
+          '<div id="ecoPrintableSheet">' +
+            singleSheet +
+            '<div class="scissor-cut-line">✂ -------------------------------------- CUT HERE (2-IN-1 ECO SHEET) -------------------------------------- ✂</div>' +
+            singleSheet +
+          '</div>';
+      } else {
+        preview.innerHTML = '<div id="ecoPrintableSheet">' + singleSheet + '</div>';
+      }
+    }
+
+    function downloadEcoPaperPDF() {
+      var el = document.getElementById("ecoPrintableSheet");
+      if (!el) return;
+      var cls = document.getElementById("qpClass").value.replace(/\s+/g, "_");
+      var subj = document.getElementById("qpSubject").value.replace(/\s+/g, "_");
+      html2pdf().set({
+        margin: [6, 6, 6, 6],
+        filename: "APS_" + cls + "_" + subj + "_Paper.pdf",
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      }).from(el).save();
+    }
+
+    window.addEventListener("DOMContentLoaded", loadSampleClass2English);
+  </script>
 </body>
 </html>
