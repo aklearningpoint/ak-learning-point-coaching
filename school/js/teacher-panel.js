@@ -1,6 +1,6 @@
 // =========================================================================
 // MASTER CONTROLLER FOR TEACHER PANEL & ADMINISTRATION
-// File: school/js/teacher-panel.js (100% Firestore + Photo Compression + Bugs Fixed)
+// File: school/js/teacher-panel.js (100% Firestore + Photo Compression + Faculty Categorisation)
 // =========================================================================
 
 let isClassLocked = false;
@@ -40,9 +40,14 @@ function saveGlobalStudentsList(list) {
 function verifyTeacherAccess() {
   const pass = document.getElementById("teacherPassInput").value;
   if (pass === "pass" || pass === "APS@2026" || pass === "TEACHER@APS") {
-    document.getElementById("teacherAuthGate").style.display = "none";
+    const gate = document.getElementById("teacherAuthGate");
+    if (gate) {
+      gate.classList.add("hidden-gate");
+      gate.style.setProperty("display", "none", "important");
+    }
     document.getElementById("teacherWorkspace").style.display = "block";
     renderManageStudents();
+    renderFacultyDirectoryAdmin();
   } else {
     alert("Incorrect password. Access denied.");
   }
@@ -52,7 +57,11 @@ function logoutTeacher() {
   sessionStorage.removeItem("aps_teacher_session");
   document.getElementById("teacherPassInput").value = "";
   document.getElementById("teacherWorkspace").style.display = "none";
-  document.getElementById("teacherAuthGate").style.display = "flex";
+  const gate = document.getElementById("teacherAuthGate");
+  if (gate) {
+    gate.classList.remove("hidden-gate");
+    gate.style.setProperty("display", "flex", "important");
+  }
 }
 
 // 2. Navigation Switcher
@@ -67,6 +76,9 @@ function switchAdminTab(tabId) {
   }
   if (tabId === "tabManage") {
     renderManageStudents();
+  }
+  if (tabId === "tabMedia") {
+    renderFacultyDirectoryAdmin();
   }
 }
 
@@ -241,7 +253,6 @@ async function handleSoftDelete(studentId, className, rollNo) {
   }
 }
 
-// Fixed Missing closeStudentModal() Function
 function closeStudentModal() {
   const modal = document.getElementById("studentDetailModal");
   if (modal) modal.style.display = "none";
@@ -455,48 +466,178 @@ async function saveAdsSettings() {
   }
 }
 
-// 7. Faculty & Study Video Management (With Auto-Compressed Photo + Firestore Sync)
+// 7. Faculty Profile, Designation & Categorisation Management (100% Firestore Synced)
+function getAllSavedTeachers() {
+  try {
+    return JSON.parse(localStorage.getItem("ak_school_teachers") || "[]");
+  } catch (e) {
+    return [];
+  }
+}
+
 async function addFacultyMember() {
+  const editId = document.getElementById("facEditId") ? document.getElementById("facEditId").value.trim() : "";
   const name = document.getElementById("facName").value.trim();
-  const designation = document.getElementById("facDesig").value.trim();
+  const designation = document.getElementById("facDesig").value;
+  const institute = document.getElementById("facCategory") ? document.getElementById("facCategory").value : "school";
   const classes = document.getElementById("facClasses").value.trim();
   const subject = document.getElementById("facSubject").value.trim();
+  const mobile = document.getElementById("facMobile") ? document.getElementById("facMobile").value.trim() : "";
+  const passKey = document.getElementById("facPassKey") ? document.getElementById("facPassKey").value.trim() : "";
   const photoInput = document.getElementById("facPhoto");
 
   if (!name) {
-    alert("Please enter Faculty Member Name.");
+    alert("Kripya Teacher ka naam darj karein.");
     document.getElementById("facName").focus();
     return;
   }
 
-  let photoUrl = "https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(name);
+  let teachers = getAllSavedTeachers();
+  let existing = editId ? teachers.find(t => String(t.id) === String(editId)) : null;
+
+  let photoUrl = (existing && existing.photo)
+    ? existing.photo
+    : ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(name));
+
   if (photoInput && photoInput.files && photoInput.files[0] && window.SchoolDB && SchoolDB.compressImageFile) {
     photoUrl = await SchoolDB.compressImageFile(photoInput.files[0], 240, 280, 0.72);
   }
 
-  const newTeacher = {
-    id: "fac_" + Date.now(),
+  const teacherObj = {
+    id: editId || ("fac_" + Date.now()),
     name: name,
-    designation: designation || "Teacher",
+    designation: designation || "Assistant Teacher",
+    institute: institute || "school",
     classes: classes || "All Classes",
     subject: subject || "All Subjects",
-    institute: "school",
-    photo: photoUrl
+    mobile: mobile,
+    passKey: passKey,
+    photo: photoUrl,
+    updatedAt: Date.now()
   };
 
+  const idx = teachers.findIndex(t => String(t.id) === String(teacherObj.id));
+  if (idx !== -1) {
+    teachers[idx] = teacherObj;
+  } else {
+    teachers.push(teacherObj);
+  }
+  localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
+
   if (window.SchoolDB && typeof SchoolDB.saveFacultyCloud === "function") {
-    await SchoolDB.saveFacultyCloud(newTeacher);
+    await SchoolDB.saveFacultyCloud(teacherObj);
+  } else if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+    try {
+      await SchoolDB.getFirestore().collection("school_teachers").doc(teacherObj.id).set(teacherObj, { merge: true });
+    } catch (e) {}
   }
 
-  document.getElementById("facName").value = "";
-  document.getElementById("facDesig").value = "";
-  document.getElementById("facClasses").value = "";
-  document.getElementById("facSubject").value = "";
-  if (photoInput) photoInput.value = "";
-
-  alert("✅ Faculty Profile & Photo Cloud par Save ho gayi!");
+  resetFacultyForm();
+  renderFacultyDirectoryAdmin();
+  alert("✅ Teacher Profile, Designation aur Category Cloud par save ho gayi!");
 }
 
+function resetFacultyForm() {
+  if (document.getElementById("facEditId")) document.getElementById("facEditId").value = "";
+  if (document.getElementById("facultyFormHeading")) {
+    document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-user-tie"></i> Create / Edit Teacher Profile & Category';
+  }
+  document.getElementById("facName").value = "";
+  document.getElementById("facDesig").value = "Assistant Teacher";
+  if (document.getElementById("facCategory")) document.getElementById("facCategory").value = "school";
+  document.getElementById("facClasses").value = "";
+  document.getElementById("facSubject").value = "";
+  if (document.getElementById("facMobile")) document.getElementById("facMobile").value = "";
+  if (document.getElementById("facPassKey")) document.getElementById("facPassKey").value = "";
+  if (document.getElementById("facPhoto")) document.getElementById("facPhoto").value = "";
+  if (document.getElementById("btnCancelFacEdit")) document.getElementById("btnCancelFacEdit").style.display = "none";
+}
+
+function editFacultyMember(facId) {
+  const teachers = getAllSavedTeachers();
+  const t = teachers.find(item => String(item.id) === String(facId));
+  if (!t) return;
+
+  if (document.getElementById("facEditId")) document.getElementById("facEditId").value = t.id;
+  if (document.getElementById("facultyFormHeading")) {
+    document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-edit"></i> Editing: ' + t.name;
+  }
+  document.getElementById("facName").value = t.name || "";
+  document.getElementById("facDesig").value = t.designation || "Assistant Teacher";
+  if (document.getElementById("facCategory")) document.getElementById("facCategory").value = t.institute || "school";
+  document.getElementById("facClasses").value = t.classes || "";
+  document.getElementById("facSubject").value = t.subject || "";
+  if (document.getElementById("facMobile")) document.getElementById("facMobile").value = t.mobile || "";
+  if (document.getElementById("facPassKey")) document.getElementById("facPassKey").value = t.passKey || "";
+  if (document.getElementById("btnCancelFacEdit")) document.getElementById("btnCancelFacEdit").style.display = "inline-block";
+}
+
+async function deleteFacultyMember(facId) {
+  if (!confirm("Kya aap is teacher profile ko delete karna chahte hain?")) return;
+  const teachers = getAllSavedTeachers().filter(t => String(t.id) !== String(facId));
+  localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
+
+  if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+    try {
+      await SchoolDB.getFirestore().collection("school_teachers").doc(String(facId)).delete();
+    } catch (e) {}
+  }
+  renderFacultyDirectoryAdmin();
+}
+
+function renderFacultyDirectoryAdmin() {
+  const grid = document.getElementById("adminFacultyDirectoryGrid");
+  if (!grid) return;
+
+  const filterCat = document.getElementById("filterFacultyCategory") ? document.getElementById("filterFacultyCategory").value : "all";
+  let teachers = getAllSavedTeachers();
+
+  if (filterCat !== "all") {
+    teachers = teachers.filter(t => (t.institute || "school") === filterCat);
+  }
+
+  if (teachers.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">Is category mein abhi koi teacher profile save nahi hai.</div>';
+    return;
+  }
+
+  const catLabels = {
+    school: { text: "Assent Public School", bg: "#dbeafe", color: "#1e40af" },
+    coaching: { text: "AK Learning Point", bg: "#fef3c7", color: "#92400e" },
+    both: { text: "School + Coaching", bg: "#dcfce7", color: "#15803d" }
+  };
+
+  grid.innerHTML = teachers.map(t => {
+    const badge = catLabels[t.institute || "school"] || catLabels.school;
+    const photo = t.photo || ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(t.name));
+    return `
+      <div class="student-manage-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
+            <span style="background:${badge.bg}; color:${badge.color}; font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:12px;">${badge.text}</span>
+            <span style="font-size:11px; font-weight:700; color:#475569;">${t.designation || 'Teacher'}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+            <img src="${photo}" style="width:48px; height:54px; border-radius:8px; object-fit:cover; border:1px solid #cbd5e1;">
+            <div>
+              <h4 style="margin:0; font-size:14px;">${t.name}</h4>
+              <small style="color:#1e3a8a; font-weight:700;">${t.subject || 'All Subjects'}</small>
+            </div>
+          </div>
+          <small><b>Classes:</b> ${t.classes || 'All'}</small><br>
+          ${t.mobile ? `<small><b>Mobile:</b> ${t.mobile}</small><br>` : ''}
+          ${t.passKey ? `<small><b>Access Key:</b> <code>${t.passKey}</code></small>` : ''}
+        </div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <button type="button" onclick="editFacultyMember('${t.id}')" class="btn-sm-socket" style="flex:1; padding:5px; cursor:pointer;"><i class="fa fa-edit"></i> Edit</button>
+          <button type="button" onclick="deleteFacultyMember('${t.id}')" class="btn-sm-danger" style="padding:5px 10px; cursor:pointer;"><i class="fa fa-trash"></i></button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+// 8. Study Video Lecture Management
 async function addStudyVideo() {
   const title = document.getElementById("vidTitle").value.trim();
   const group = document.getElementById("vidClass").value;
