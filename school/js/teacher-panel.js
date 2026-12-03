@@ -1,6 +1,6 @@
 // =========================================================================
 // MASTER CONTROLLER FOR TEACHER PANEL & ADMINISTRATION
-// File: school/js/teacher-panel.js (100% Firestore + Photo Compression + Faculty Categorisation)
+// File: school/js/teacher-panel.js (Gmail Teacher Verification + Firestore Sync)
 // =========================================================================
 
 let isClassLocked = false;
@@ -36,10 +36,12 @@ function saveGlobalStudentsList(list) {
   localStorage.setItem("ak_school_students", JSON.stringify(list));
 }
 
-// 1. Legacy Fallback Login (Role-Based Gate in teacher-panel.html calls SchoolDB.verifyTeacherRole)
+// 1. Emergency Master Key Fallback Login
 function verifyTeacherAccess() {
   const pass = document.getElementById("teacherPassInput").value;
-  if (pass === "pass" || pass === "APS@2026" || pass === "TEACHER@APS") {
+  if (pass === "pass" || pass === "APS@2026") {
+    const sess = { name: "Director / Admin", role: "both", loggedAt: Date.now() };
+    localStorage.setItem("aps_teacher_persistent_session", JSON.stringify(sess));
     const gate = document.getElementById("teacherAuthGate");
     if (gate) {
       gate.classList.add("hidden-gate");
@@ -49,13 +51,14 @@ function verifyTeacherAccess() {
     renderManageStudents();
     renderFacultyDirectoryAdmin();
   } else {
-    alert("Incorrect password. Access denied.");
+    alert("Incorrect Master Key. Access denied.");
   }
 }
 
 function logoutTeacher() {
-  sessionStorage.removeItem("aps_teacher_session");
-  document.getElementById("teacherPassInput").value = "";
+  if (typeof SchoolDB !== "undefined" && SchoolDB.logoutTeacherSession) {
+    SchoolDB.logoutTeacherSession();
+  }
   document.getElementById("teacherWorkspace").style.display = "none";
   const gate = document.getElementById("teacherAuthGate");
   if (gate) {
@@ -189,7 +192,7 @@ function renderRapidClassList() {
   });
 }
 
-// 4. Manage Students & Soft Delete (Synced to Firestore)
+// 4. Manage Students & Soft Delete
 function renderManageStudents() {
   const filterEl = document.getElementById("manageClassFilter");
   const cls = filterEl ? filterEl.value : "All";
@@ -259,7 +262,6 @@ function closeStudentModal() {
   activeSelectedStudent = null;
 }
 
-// Editable Student Profile Modal (With Photo Upload & Compression)
 function inspectStudentProfile(id) {
   const students = getGlobalStudentsList();
   const s = students.find(st => String(st.id || st.regNo) === String(id));
@@ -356,7 +358,7 @@ async function saveEditedStudentProfile(e) {
   renderManageStudents();
 }
 
-// 5. Fee Search & Cloud Sync (Roll vs Register No)
+// 5. Fee Search & Cloud Sync
 function searchFeeByRoll() {
   const cls = document.getElementById("feeSearchClass").value;
   const roll = parseInt(document.getElementById("feeSearchRoll").value, 10);
@@ -466,7 +468,7 @@ async function saveAdsSettings() {
   }
 }
 
-// 7. Faculty Profile, Designation & Categorisation Management (100% Firestore Synced)
+// 7. Faculty Profile, Gmail Verification & Categorisation Management
 function getAllSavedTeachers() {
   try {
     return JSON.parse(localStorage.getItem("ak_school_teachers") || "[]");
@@ -478,12 +480,12 @@ function getAllSavedTeachers() {
 async function addFacultyMember() {
   const editId = document.getElementById("facEditId") ? document.getElementById("facEditId").value.trim() : "";
   const name = document.getElementById("facName").value.trim();
+  const email = document.getElementById("facEmail") ? document.getElementById("facEmail").value.toLowerCase().trim() : "";
   const designation = document.getElementById("facDesig").value;
   const institute = document.getElementById("facCategory") ? document.getElementById("facCategory").value : "school";
   const classes = document.getElementById("facClasses").value.trim();
   const subject = document.getElementById("facSubject").value.trim();
   const mobile = document.getElementById("facMobile") ? document.getElementById("facMobile").value.trim() : "";
-  const passKey = document.getElementById("facPassKey") ? document.getElementById("facPassKey").value.trim() : "";
   const photoInput = document.getElementById("facPhoto");
 
   if (!name) {
@@ -506,49 +508,42 @@ async function addFacultyMember() {
   const teacherObj = {
     id: editId || ("fac_" + Date.now()),
     name: name,
+    email: email,
     designation: designation || "Assistant Teacher",
     institute: institute || "school",
     classes: classes || "All Classes",
     subject: subject || "All Subjects",
     mobile: mobile,
-    passKey: passKey,
     photo: photoUrl,
     updatedAt: Date.now()
   };
 
-  const idx = teachers.findIndex(t => String(t.id) === String(teacherObj.id));
-  if (idx !== -1) {
-    teachers[idx] = teacherObj;
-  } else {
-    teachers.push(teacherObj);
-  }
-  localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
-
   if (window.SchoolDB && typeof SchoolDB.saveFacultyCloud === "function") {
     await SchoolDB.saveFacultyCloud(teacherObj);
-  } else if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
-    try {
-      await SchoolDB.getFirestore().collection("school_teachers").doc(teacherObj.id).set(teacherObj, { merge: true });
-    } catch (e) {}
+  } else {
+    const idx = teachers.findIndex(t => String(t.id) === String(teacherObj.id));
+    if (idx !== -1) teachers[idx] = teacherObj;
+    else teachers.push(teacherObj);
+    localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
   }
 
   resetFacultyForm();
   renderFacultyDirectoryAdmin();
-  alert("✅ Teacher Profile, Designation aur Category Cloud par save ho gayi!");
+  alert("✅ Teacher Profile & Gmail authorization cloud par save ho gayi!");
 }
 
 function resetFacultyForm() {
   if (document.getElementById("facEditId")) document.getElementById("facEditId").value = "";
   if (document.getElementById("facultyFormHeading")) {
-    document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-user-tie"></i> Create / Edit Teacher Profile & Category';
+    document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-user-tie"></i> Create / Verify Teacher Profile';
   }
   document.getElementById("facName").value = "";
+  if (document.getElementById("facEmail")) document.getElementById("facEmail").value = "";
   document.getElementById("facDesig").value = "Assistant Teacher";
   if (document.getElementById("facCategory")) document.getElementById("facCategory").value = "school";
   document.getElementById("facClasses").value = "";
   document.getElementById("facSubject").value = "";
   if (document.getElementById("facMobile")) document.getElementById("facMobile").value = "";
-  if (document.getElementById("facPassKey")) document.getElementById("facPassKey").value = "";
   if (document.getElementById("facPhoto")) document.getElementById("facPhoto").value = "";
   if (document.getElementById("btnCancelFacEdit")) document.getElementById("btnCancelFacEdit").style.display = "none";
 }
@@ -563,12 +558,12 @@ function editFacultyMember(facId) {
     document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-edit"></i> Editing: ' + t.name;
   }
   document.getElementById("facName").value = t.name || "";
+  if (document.getElementById("facEmail")) document.getElementById("facEmail").value = t.email || "";
   document.getElementById("facDesig").value = t.designation || "Assistant Teacher";
   if (document.getElementById("facCategory")) document.getElementById("facCategory").value = t.institute || "school";
   document.getElementById("facClasses").value = t.classes || "";
   document.getElementById("facSubject").value = t.subject || "";
   if (document.getElementById("facMobile")) document.getElementById("facMobile").value = t.mobile || "";
-  if (document.getElementById("facPassKey")) document.getElementById("facPassKey").value = t.passKey || "";
   if (document.getElementById("btnCancelFacEdit")) document.getElementById("btnCancelFacEdit").style.display = "inline-block";
 }
 
@@ -624,9 +619,9 @@ function renderFacultyDirectoryAdmin() {
               <small style="color:#1e3a8a; font-weight:700;">${t.subject || 'All Subjects'}</small>
             </div>
           </div>
+          ${t.email ? `<small><b>Gmail:</b> ${t.email}</small><br>` : ''}
           <small><b>Classes:</b> ${t.classes || 'All'}</small><br>
-          ${t.mobile ? `<small><b>Mobile:</b> ${t.mobile}</small><br>` : ''}
-          ${t.passKey ? `<small><b>Access Key:</b> <code>${t.passKey}</code></small>` : ''}
+          ${t.mobile ? `<small><b>Mobile:</b> ${t.mobile}</small>` : ''}
         </div>
         <div style="display:flex; gap:8px; margin-top:10px;">
           <button type="button" onclick="editFacultyMember('${t.id}')" class="btn-sm-socket" style="flex:1; padding:5px; cursor:pointer;"><i class="fa fa-edit"></i> Edit</button>
