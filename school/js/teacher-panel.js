@@ -1,6 +1,6 @@
 // =========================================================================
 // MASTER CONTROLLER FOR TEACHER PANEL & ADMINISTRATION
-// File: school/js/teacher-panel.js (Gmail Teacher Verification + Firestore Sync)
+// File: school/js/teacher-panel.js (Admin-Controlled Profiles + Request Linking)
 // =========================================================================
 
 let isClassLocked = false;
@@ -36,11 +36,11 @@ function saveGlobalStudentsList(list) {
   localStorage.setItem("ak_school_students", JSON.stringify(list));
 }
 
-// 1. Emergency Master Key Fallback Login
+// 1. Admin Emergency Key Fallback Login
 function verifyTeacherAccess() {
   const pass = document.getElementById("teacherPassInput").value;
   if (pass === "pass" || pass === "APS@2026") {
-    const sess = { name: "Director / Admin", role: "both", loggedAt: Date.now() };
+    const sess = { name: "Ankur Kumar", role: "both", designation: "System Admin", isSuperAdmin: true, loggedAt: Date.now() };
     localStorage.setItem("aps_teacher_persistent_session", JSON.stringify(sess));
     const gate = document.getElementById("teacherAuthGate");
     if (gate) {
@@ -82,6 +82,9 @@ function switchAdminTab(tabId) {
   }
   if (tabId === "tabMedia") {
     renderFacultyDirectoryAdmin();
+  }
+  if (tabId === "tabPapers") {
+    renderSavedPapersFolder();
   }
 }
 
@@ -468,13 +471,55 @@ async function saveAdsSettings() {
   }
 }
 
-// 7. Faculty Profile, Gmail Verification & Categorisation Management
+// 7. Admin-Controlled Faculty Profile Maker & Request Linking
 function getAllSavedTeachers() {
   try {
     return JSON.parse(localStorage.getItem("ak_school_teachers") || "[]");
   } catch (e) {
     return [];
   }
+}
+
+async function approvePendingTeacher(reqId, categoryChoice) {
+  const teachers = getAllSavedTeachers();
+  const reqObj = teachers.find(item => String(item.id) === String(reqId));
+  if (!reqObj) return;
+
+  reqObj.status = "APPROVED";
+  if (categoryChoice) reqObj.institute = categoryChoice;
+  reqObj.updatedAt = Date.now();
+
+  if (window.SchoolDB && typeof SchoolDB.saveFacultyCloud === "function") {
+    await SchoolDB.saveFacultyCloud(reqObj);
+  } else {
+    localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
+  }
+
+  renderFacultyDirectoryAdmin();
+  alert("✅ " + reqObj.name + " (" + reqObj.email + ") approved!");
+}
+
+// Link incoming Gmail login request to a pre-created faculty/director profile
+async function linkPendingGmailToExistingProfile(reqId, targetProfileId) {
+  if (!targetProfileId) return;
+  const teachers = getAllSavedTeachers();
+  const reqObj = teachers.find(item => String(item.id) === String(reqId));
+  const targetObj = teachers.find(item => String(item.id) === String(targetProfileId));
+  if (!reqObj || !targetObj) return;
+
+  targetObj.email = reqObj.email;
+  if (!targetObj.photo && reqObj.photo) targetObj.photo = reqObj.photo;
+  targetObj.status = "APPROVED";
+  targetObj.updatedAt = Date.now();
+
+  if (window.SchoolDB && typeof SchoolDB.saveFacultyCloud === "function") {
+    await SchoolDB.saveFacultyCloud(targetObj);
+  }
+
+  // Delete temporary pending request entry
+  await deleteFacultyMember(reqId, true);
+  renderFacultyDirectoryAdmin();
+  alert("✅ Gmail (" + targetObj.email + ") ko '" + targetObj.name + " (" + targetObj.designation + ")' profile se link kar diya gaya!");
 }
 
 async function addFacultyMember() {
@@ -489,7 +534,7 @@ async function addFacultyMember() {
   const photoInput = document.getElementById("facPhoto");
 
   if (!name) {
-    alert("Kripya Teacher ka naam darj karein.");
+    alert("Kripya Faculty / Director / Principal ka naam darj karein.");
     document.getElementById("facName").focus();
     return;
   }
@@ -515,6 +560,7 @@ async function addFacultyMember() {
     subject: subject || "All Subjects",
     mobile: mobile,
     photo: photoUrl,
+    status: "APPROVED",
     updatedAt: Date.now()
   };
 
@@ -529,13 +575,13 @@ async function addFacultyMember() {
 
   resetFacultyForm();
   renderFacultyDirectoryAdmin();
-  alert("✅ Teacher Profile & Gmail authorization cloud par save ho gayi!");
+  alert("✅ Faculty Profile & Designation app par save ho gayi!");
 }
 
 function resetFacultyForm() {
   if (document.getElementById("facEditId")) document.getElementById("facEditId").value = "";
   if (document.getElementById("facultyFormHeading")) {
-    document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-user-tie"></i> Create / Verify Teacher Profile';
+    document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-user-tie"></i> Create / Edit Faculty Profile & Designation';
   }
   document.getElementById("facName").value = "";
   if (document.getElementById("facEmail")) document.getElementById("facEmail").value = "";
@@ -567,8 +613,8 @@ function editFacultyMember(facId) {
   if (document.getElementById("btnCancelFacEdit")) document.getElementById("btnCancelFacEdit").style.display = "inline-block";
 }
 
-async function deleteFacultyMember(facId) {
-  if (!confirm("Kya aap is teacher profile ko delete karna chahte hain?")) return;
+async function deleteFacultyMember(facId, skipConfirm) {
+  if (!skipConfirm && !confirm("Kya aap is faculty profile/request ko remove karna chahte hain?")) return;
   const teachers = getAllSavedTeachers().filter(t => String(t.id) !== String(facId));
   localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
 
@@ -577,22 +623,68 @@ async function deleteFacultyMember(facId) {
       await SchoolDB.getFirestore().collection("school_teachers").doc(String(facId)).delete();
     } catch (e) {}
   }
-  renderFacultyDirectoryAdmin();
+  if (!skipConfirm) renderFacultyDirectoryAdmin();
 }
 
 function renderFacultyDirectoryAdmin() {
+  const allTeachers = getAllSavedTeachers();
+  const approvedAll = allTeachers.filter(t => t.status !== "PENDING");
+
+  // 1. Render Pending Gmail Access Requests (With Link-to-Existing-Profile Dropdown)
+  const pendingBox = document.getElementById("pendingTeacherRequestsBox");
+  const pendingGrid = document.getElementById("pendingRequestsGrid");
+  const pendingList = allTeachers.filter(t => t.status === "PENDING");
+
+  if (pendingBox && pendingGrid) {
+    if (pendingList.length > 0) {
+      pendingBox.style.display = "block";
+      const profileOptions = approvedAll.map(ap => `<option value="${ap.id}">${ap.name} (${ap.designation || 'Teacher'})</option>`).join("");
+
+      pendingGrid.innerHTML = pendingList.map(p => `
+        <div class="student-manage-card" style="border-left:4px solid #f59e0b; background:#fff;">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
+            <img src="${p.photo || 'https://api.dicebear.com/7.x/bottts/svg?seed=req'}" style="width:44px; height:44px; border-radius:50%; object-fit:cover;">
+            <div>
+              <h4 style="margin:0; font-size:14px;">${p.name}</h4>
+              <small style="color:#b45309; font-weight:700;">${p.email}</small>
+            </div>
+          </div>
+
+          ${approvedAll.length > 0 ? `
+            <div style="margin-bottom:8px;">
+              <select onchange="if(this.value) linkPendingGmailToExistingProfile('${p.id}', this.value);" class="input-ctrl" style="font-size:11.5px; padding:4px 8px;">
+                <option value="">-- Link to Pre-Created Profile --</option>
+                ${profileOptions}
+              </select>
+            </div>
+          ` : ''}
+
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+            <button type="button" onclick="approvePendingTeacher('${p.id}', 'school')" style="background:#16a34a; color:#fff; border:none; padding:5px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Approve School</button>
+            <button type="button" onclick="approvePendingTeacher('${p.id}', 'coaching')" style="background:#2563eb; color:#fff; border:none; padding:5px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Approve Coaching</button>
+            <button type="button" onclick="approvePendingTeacher('${p.id}', 'both')" style="background:#0f172a; color:#fbbf24; border:none; padding:5px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Approve Both</button>
+            <button type="button" onclick="deleteFacultyMember('${p.id}')" class="btn-sm-danger" style="padding:5px 8px; font-size:11px; cursor:pointer;"><i class="fa fa-times"></i></button>
+          </div>
+        </div>
+      `).join("");
+    } else {
+      pendingBox.style.display = "none";
+    }
+  }
+
+  // 2. Render Approved Faculty Profiles
   const grid = document.getElementById("adminFacultyDirectoryGrid");
   if (!grid) return;
 
   const filterCat = document.getElementById("filterFacultyCategory") ? document.getElementById("filterFacultyCategory").value : "all";
-  let teachers = getAllSavedTeachers();
+  let approved = approvedAll;
 
   if (filterCat !== "all") {
-    teachers = teachers.filter(t => (t.institute || "school") === filterCat);
+    approved = approved.filter(t => (t.institute || "school") === filterCat);
   }
 
-  if (teachers.length === 0) {
-    grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">Is category mein abhi koi teacher profile save nahi hai.</div>';
+  if (approved.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">Is category mein abhi koi faculty profile save nahi hai. Upar form se Director, Principal ya Teacher profile banayein.</div>';
     return;
   }
 
@@ -602,9 +694,10 @@ function renderFacultyDirectoryAdmin() {
     both: { text: "School + Coaching", bg: "#dcfce7", color: "#15803d" }
   };
 
-  grid.innerHTML = teachers.map(t => {
+  grid.innerHTML = approved.map(t => {
     const badge = catLabels[t.institute || "school"] || catLabels.school;
     const photo = t.photo || ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(t.name));
+    const linkedStatus = t.email ? `<small style="color:#15803d;"><b>Gmail Linked:</b> ${t.email}</small><br>` : `<small style="color:#d97706;"><b>Gmail:</b> Not logged in yet</small><br>`;
     return `
       <div class="student-manage-card" style="display:flex; flex-direction:column; justify-content:space-between;">
         <div>
@@ -619,12 +712,12 @@ function renderFacultyDirectoryAdmin() {
               <small style="color:#1e3a8a; font-weight:700;">${t.subject || 'All Subjects'}</small>
             </div>
           </div>
-          ${t.email ? `<small><b>Gmail:</b> ${t.email}</small><br>` : ''}
+          ${linkedStatus}
           <small><b>Classes:</b> ${t.classes || 'All'}</small><br>
           ${t.mobile ? `<small><b>Mobile:</b> ${t.mobile}</small>` : ''}
         </div>
         <div style="display:flex; gap:8px; margin-top:10px;">
-          <button type="button" onclick="editFacultyMember('${t.id}')" class="btn-sm-socket" style="flex:1; padding:5px; cursor:pointer;"><i class="fa fa-edit"></i> Edit</button>
+          <button type="button" onclick="editFacultyMember('${t.id}')" class="btn-sm-socket" style="flex:1; padding:5px; cursor:pointer;"><i class="fa fa-edit"></i> Edit Profile</button>
           <button type="button" onclick="deleteFacultyMember('${t.id}')" class="btn-sm-danger" style="padding:5px 10px; cursor:pointer;"><i class="fa fa-trash"></i></button>
         </div>
       </div>
@@ -665,4 +758,126 @@ async function addStudyVideo() {
   document.getElementById("vidUrl").value = "";
 
   alert("✅ Video Lecture Saved & Published to School Feed!");
+}
+
+// 9. Organised Question Papers Folder (Session -> Term -> Class + Session Box)
+async function getAllSavedQuestionPapers() {
+  let list = [];
+  try {
+    list = JSON.parse(localStorage.getItem("aps_saved_question_papers") || "[]");
+  } catch (e) {}
+
+  if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+    try {
+      const snap = await SchoolDB.getFirestore().collection("school_question_papers").get();
+      const cloud = [];
+      snap.forEach(doc => cloud.push(doc.data()));
+      if (cloud.length > 0) {
+        list = cloud;
+        localStorage.setItem("aps_saved_question_papers", JSON.stringify(list));
+      }
+    } catch (e) {}
+  }
+  return list;
+}
+
+async function renderSavedPapersFolder() {
+  const grid = document.getElementById("teacherSavedPapersGrid");
+  if (!grid) return;
+
+  const statusFilter = document.getElementById("qpFolderStatusFilter").value;
+  const sessionFilter = document.getElementById("qpFolderSessionFilter").value;
+  const termFilter = document.getElementById("qpFolderTermFilter").value;
+  const classFilter = document.getElementById("qpFolderClassFilter").value;
+
+  let papers = await getAllSavedQuestionPapers();
+
+  papers = papers.filter(p => {
+    const isArch = Boolean(p.archived);
+    if (statusFilter === "active" && isArch) return false;
+    if (statusFilter === "archived" && !isArch) return false;
+    if (sessionFilter !== "all" && (p.session || "2026-27") !== sessionFilter) return false;
+    if (termFilter !== "all" && (p.term || "") !== termFilter) return false;
+    if (classFilter !== "all" && (p.className || "") !== classFilter) return false;
+    return true;
+  });
+
+  if (papers.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:28px; color:#64748b;">
+      <i class="fa fa-folder-open" style="font-size:30px; margin-bottom:8px;"></i>
+      <p>Is folder mein abhi koi saved question paper nahi hai.</p>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = papers.map(p => {
+    const archBtnText = p.archived ? "Restore from Box" : "Move to Session Box";
+    return `
+      <div class="student-manage-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+            <span class="roll-badge">${p.session || "2026-27"}</span>
+            <span class="reg-badge">${p.term || "Term-II"}</span>
+          </div>
+          <h4 style="margin:4px 0; color:#0f172a;">${p.className} — ${p.subject}</h4>
+          <small><b>Full Marks:</b> ${p.marks || 100} | <b>Time:</b> ${p.time || "2 Hours"}</small><br>
+          <small style="color:#64748b;">Updated: ${p.updatedAt ? new Date(p.updatedAt).toLocaleDateString() : "Saved"}</small>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+          <a href="question-paper.html?editPaperId=${encodeURIComponent(p.id)}" class="btn-gold" style="flex:1; text-align:center; text-decoration:none; padding:6px 10px; font-size:12px;"><i class="fa fa-edit"></i> Open / Print</a>
+          <button type="button" onclick="togglePaperArchive('${p.id}', ${!p.archived})" class="btn-sm-socket" style="padding:6px 8px; font-size:11px; cursor:pointer;" title="${archBtnText}"><i class="fa fa-box-archive"></i></button>
+          <button type="button" onclick="deleteSavedQuestionPaperAdmin('${p.id}')" class="btn-sm-danger" style="padding:6px 8px; font-size:11px; cursor:pointer;"><i class="fa fa-trash"></i></button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function togglePaperArchive(paperId, archiveState) {
+  let list = await getAllSavedQuestionPapers();
+  const idx = list.findIndex(p => p.id === paperId);
+  if (idx === -1) return;
+  list[idx].archived = archiveState;
+  localStorage.setItem("aps_saved_question_papers", JSON.stringify(list));
+
+  if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+    try {
+      await SchoolDB.getFirestore().collection("school_question_papers").doc(paperId).set({ archived: archiveState }, { merge: true });
+    } catch (e) {}
+  }
+  renderSavedPapersFolder();
+}
+
+async function archiveEntireSessionToBox() {
+  const sessToBox = prompt("Kis Session ke sabhi papers ko Session Box me store karna hai? (e.g. 2026-27)", "2026-27");
+  if (!sessToBox) return;
+
+  let list = await getAllSavedQuestionPapers();
+  let count = 0;
+  for (let i = 0; i < list.length; i++) {
+    if ((list[i].session || "2026-27") === sessToBox.trim() && !list[i].archived) {
+      list[i].archived = true;
+      count++;
+      if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+        try {
+          await SchoolDB.getFirestore().collection("school_question_papers").doc(list[i].id).set({ archived: true }, { merge: true });
+        } catch (e) {}
+      }
+    }
+  }
+  localStorage.setItem("aps_saved_question_papers", JSON.stringify(list));
+  alert(`📦 Session ${sessToBox} ke ${count} question papers ko Session Box me archive kar diya gaya!`);
+  renderSavedPapersFolder();
+}
+
+async function deleteSavedQuestionPaperAdmin(paperId) {
+  if (!confirm("Kya aap is question paper ko permanently delete karna chahte hain?")) return;
+  let list = (await getAllSavedQuestionPapers()).filter(p => p.id !== paperId);
+  localStorage.setItem("aps_saved_question_papers", JSON.stringify(list));
+  if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+    try {
+      await SchoolDB.getFirestore().collection("school_question_papers").doc(paperId).delete();
+    } catch (e) {}
+  }
+  renderSavedPapersFolder();
 }
