@@ -41,23 +41,16 @@
       background: #f8fafc;
       border-color: #2563eb;
     }
-    .pending-req-banner {
-      background: #fffbeb;
-      border: 1.5px solid #f59e0b;
-      border-radius: 10px;
-      padding: 14px;
-      margin-bottom: 16px;
-    }
   </style>
 </head>
 <body class="school-bg">
 
-  <!-- Gmail-Based Self-Request & Instant Login Gate -->
+  <!-- Gmail-Based Faculty Identification Gate -->
   <div id="teacherAuthGate" class="auth-gate-box">
     <div class="auth-card">
       <i class="fa fa-user-shield auth-icon-lock"></i>
-      <h2>Faculty & Admin Login</h2>
-      <p>Sign in with your Gmail • New teachers can request approval in 1 click</p>
+      <h2>Faculty & Staff Login</h2>
+      <p>Sign in with your Gmail • Approved staff access their assigned workspace</p>
 
       <div class="form-group" style="text-align:left;">
         <label style="font-size:12px; font-weight:700;">Select Institute Portal:</label>
@@ -91,7 +84,7 @@
     <header class="panel-top-bar">
       <div>
         <h2><i class="fa fa-chalkboard-teacher"></i> Teacher Control Panel</h2>
-        <small id="loggedTeacherBadge">Assent Public School Administration</small>
+        <small id="loggedTeacherBadge">Assent Public School Workspace</small>
       </div>
       <div class="header-actions">
         <a href="marks-tabulation.html" class="btn-nav-socket"><i class="fa fa-table"></i> Marks Register</a>
@@ -100,15 +93,15 @@
       </div>
     </header>
 
-    <!-- Navigation Strip (Secret Chat accessible only via 5-tap logic) -->
+    <!-- Navigation Strip -->
     <nav class="teacher-nav-tabs">
       <button class="t-tab active" onclick="switchAdminTab('tabAddRapid')"><i class="fa fa-user-plus"></i> Rapid Admission</button>
       <button class="t-tab" onclick="switchAdminTab('tabManage')"><i class="fa fa-users-cog"></i> Manage Students</button>
       <button class="t-tab" onclick="switchAdminTab('tabFee')"><i class="fa fa-money-check-alt"></i> Update Fees</button>
       <button class="t-tab" onclick="switchAdminTab('tabPlanner')"><i class="fa fa-calendar-alt"></i> Exam Planner</button>
       <button class="t-tab" onclick="switchAdminTab('tabPapers'); if(typeof renderSavedPapersFolder==='function') renderSavedPapersFolder();"><i class="fa fa-folder-open"></i> Question Papers</button>
-      <button class="t-tab" onclick="switchAdminTab('tabAds')"><i class="fa fa-bullhorn"></i> Ads & Notices</button>
-      <button class="t-tab" onclick="switchAdminTab('tabMedia'); if(typeof renderFacultyDirectoryAdmin==='function') renderFacultyDirectoryAdmin();"><i class="fa fa-user-tie"></i> Faculty & Approvals</button>
+      <button class="t-tab" onclick="switchAdminTab('tabAds')"><i class="fa fa-bullhorn"></i> Notices</button>
+      <button class="t-tab" onclick="switchAdminTab('tabMedia')"><i class="fab fa-youtube"></i> Study Videos</button>
     </nav>
 
     <!-- SECTION 1: RAPID ADMISSION -->
@@ -300,136 +293,35 @@
       </div>
     </section>
 
-    <!-- SECTION 5: ADS WALL & NOTICE MANAGEMENT -->
+    <!-- SECTION 5: NOTICES -->
     <section id="tabAds" class="admin-tab-pane">
       <div class="card-p4">
-        <h3><i class="fa fa-bullhorn"></i> Live School Notice & Slide Banner</h3>
+        <h3><i class="fa fa-bullhorn"></i> Live School Notice Banner</h3>
         <div class="form-group">
           <label>Notice Marquee Text (Shows on Dashboard):</label>
           <input type="text" id="inputNoticeMarquee" class="input-ctrl" placeholder="e.g. Admissions open for session 2026-2027!">
-        </div>
-        <div class="form-group">
-          <label>Upload Banner Image / Slide:</label>
-          <input type="file" id="inputAdsSlideFile" accept="image/*" class="input-ctrl">
         </div>
         <button onclick="saveAdsSettings()" class="btn-gold mt-2"><i class="fa fa-cloud-upload-alt"></i> Publish to Dashboard Wall</button>
       </div>
     </section>
 
-    <!-- SECTION 6: PENDING GMAIL APPROVALS, TEACHER PROFILE MAKER & VIDEOS -->
+    <!-- SECTION 6: STUDY VIDEOS ONLY -->
     <section id="tabMedia" class="admin-tab-pane">
-
-      <!-- 1-CLICK PENDING GMAIL APPROVAL & PROFILE LINKING BOX -->
-      <div id="pendingTeacherRequestsBox" class="pending-req-banner" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-          <h3 style="margin:0; color:#92400e;"><i class="fa fa-bell"></i> Pending Teacher Login Requests (Link to Profile or Approve)</h3>
-          <button type="button" onclick="if(window.SchoolDB) SchoolDB.syncFromCloud().then(renderFacultyDirectoryAdmin);" class="btn-sm-socket" style="padding:4px 10px; font-size:11.5px; cursor:pointer;"><i class="fa fa-sync"></i> Refresh Requests</button>
+      <div class="card-p4" style="max-width:560px; margin:0 auto;">
+        <h3><i class="fab fa-youtube text-red"></i> Post Study Concept Video</h3>
+        <div class="form-group"><label>Video Title / Concept:</label><input type="text" id="vidTitle" class="input-ctrl" placeholder="e.g. Simple Present Tense"></div>
+        <div class="form-group"><label>Class Group:</label>
+          <select id="vidClass" class="input-ctrl">
+            <option value="All Classes">All Classes</option>
+            <option value="Nur & Play">Nur & Play</option>
+            <option value="LKG">LKG</option>
+            <option value="UKG">UKG</option>
+            <option value="Class 1-2">Class 1-2</option>
+            <option value="Class 3-5">Class 3-5</option>
+          </select>
         </div>
-        <div id="pendingRequestsGrid" class="student-cards-grid"></div>
-      </div>
-
-      <div class="grid-2col">
-        <!-- Pre-Create or Edit Any Teacher / Director / Principal Profile -->
-        <div class="card-p4">
-          <h3 id="facultyFormHeading"><i class="fa fa-user-tie"></i> Create / Edit Faculty Profile & Designation</h3>
-          <input type="hidden" id="facEditId" value="">
-
-          <div class="form-group">
-            <label>Full Name (Director / Principal / Teacher):</label>
-            <input type="text" id="facName" class="input-ctrl" placeholder="e.g. Govind Kumar Thakur">
-          </div>
-
-          <div class="form-group">
-            <label>Gmail Address (Optional — auto-links when they log in):</label>
-            <input type="email" id="facEmail" class="input-ctrl" placeholder="Leave blank if creating profile beforehand">
-          </div>
-
-          <div class="grid-2col" style="gap:10px;">
-            <div class="form-group">
-              <label>Designation / Post:</label>
-              <select id="facDesig" class="input-ctrl">
-                <option value="Director">Director</option>
-                <option value="Principal">Principal</option>
-                <option value="Vice Principal">Vice Principal</option>
-                <option value="Senior Teacher">Senior Teacher</option>
-                <option value="Assistant Teacher" selected>Assistant Teacher</option>
-                <option value="Pre-Primary Teacher">Pre-Primary Teacher (Nur–UKG)</option>
-                <option value="Subject Specialist">Subject Specialist</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label>Category (Access Scope):</label>
-              <select id="facCategory" class="input-ctrl">
-                <option value="school">Assent Public School (School Only)</option>
-                <option value="coaching">AK Learning Point (Coaching Only)</option>
-                <option value="both">Both (School + Coaching)</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid-2col" style="gap:10px;">
-            <div class="form-group">
-              <label>Assigned Classes:</label>
-              <input type="text" id="facClasses" class="input-ctrl" placeholder="e.g. Play to UKG / Class 1 to 5">
-            </div>
-            <div class="form-group">
-              <label>Specific Subjects:</label>
-              <input type="text" id="facSubject" class="input-ctrl" placeholder="e.g. Math, English, Science">
-            </div>
-          </div>
-
-          <div class="grid-2col" style="gap:10px;">
-            <div class="form-group">
-              <label>Mobile Number:</label>
-              <input type="tel" id="facMobile" class="input-ctrl" placeholder="e.g. 7739400300">
-            </div>
-            <div class="form-group">
-              <label>Profile Photo (Auto-Compressed):</label>
-              <input type="file" id="facPhoto" accept="image/*" class="input-ctrl">
-            </div>
-          </div>
-
-          <div style="display:flex; gap:8px; margin-top:10px;">
-            <button type="button" onclick="addFacultyMember()" class="btn-gold" style="flex:1;"><i class="fa fa-save"></i> Save Profile to App</button>
-            <button type="button" id="btnCancelFacEdit" onclick="resetFacultyForm()" class="btn-sm-danger" style="display:none; padding:8px 14px;">Cancel</button>
-          </div>
-        </div>
-
-        <!-- Study Video Lecture Publisher -->
-        <div class="card-p4">
-          <h3><i class="fab fa-youtube text-red"></i> Post Concept Video</h3>
-          <div class="form-group"><label>Video Title / Concept:</label><input type="text" id="vidTitle" class="input-ctrl" placeholder="e.g. Simple Present Tense"></div>
-          <div class="form-group"><label>Class Group:</label>
-            <select id="vidClass" class="input-ctrl">
-              <option value="All Classes">All Classes</option>
-              <option value="Nur & Play">Nur & Play</option>
-              <option value="LKG">LKG</option>
-              <option value="UKG">UKG</option>
-              <option value="Class 1-2">Class 1-2</option>
-              <option value="Class 3-5">Class 3-5</option>
-            </select>
-          </div>
-          <div class="form-group"><label>YouTube Video Link or ID:</label><input type="text" id="vidUrl" class="input-ctrl" placeholder="https://youtu.be/... or embed ID"></div>
-          <button type="button" onclick="addStudyVideo()" class="btn-gold mt-2"><i class="fa fa-upload"></i> Post Video Lecture</button>
-        </div>
-      </div>
-
-      <!-- Categorised Faculty Directory Management Grid -->
-      <div class="card-p4 mt-3" style="margin-top:18px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-          <h3 style="margin:0;"><i class="fa fa-users"></i> Faculty Profiles & Designations</h3>
-          <div style="display:flex; gap:8px; align-items:center;">
-            <label style="font-size:12px; font-weight:700;">Filter Category:</label>
-            <select id="filterFacultyCategory" onchange="renderFacultyDirectoryAdmin()" class="input-ctrl" style="padding:5px 10px; font-size:12px;">
-              <option value="all">All Categories</option>
-              <option value="school">Assent Public School</option>
-              <option value="coaching">AK Learning Point Coaching</option>
-              <option value="both">Both (School + Coaching)</option>
-            </select>
-          </div>
-        </div>
-        <div id="adminFacultyDirectoryGrid" class="student-cards-grid"></div>
+        <div class="form-group"><label>YouTube Video Link or ID:</label><input type="text" id="vidUrl" class="input-ctrl" placeholder="https://youtu.be/... or embed ID"></div>
+        <button type="button" onclick="addStudyVideo()" class="btn-gold mt-2"><i class="fa fa-upload"></i> Post Video Lecture</button>
       </div>
     </section>
   </div>
@@ -451,9 +343,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
   <!-- Unified Script Chain -->
-  <script src="js/school-db.js?v=13"></script>
-  <script src="js/teacher-panel.js?v=13"></script>
-  <script src="exam-programme-notice.js?v=13" onload="if(window.ExamNoticeModule) ExamNoticeModule.init();"></script>
+  <script src="js/school-db.js?v=16"></script>
+  <script src="js/teacher-panel.js?v=16"></script>
+  <script src="exam-programme-notice.js?v=16" onload="if(window.ExamNoticeModule) ExamNoticeModule.init();"></script>
 
   <script>
     function setTeacherGateVisible(visible) {
@@ -487,7 +379,6 @@
       var badge = document.getElementById("loggedTeacherBadge");
       if (badge) badge.innerText = "Verified: " + res.session.name + " (" + res.session.designation + ")";
       if (typeof renderManageStudents === "function") renderManageStudents();
-      if (typeof renderFacultyDirectoryAdmin === "function") renderFacultyDirectoryAdmin();
       if (window.ExamNoticeModule) ExamNoticeModule.init();
     }
 
@@ -516,7 +407,6 @@
           var badge = document.getElementById("loggedTeacherBadge");
           if (badge) badge.innerText = "Verified: " + sess.name + (sess.designation ? " (" + sess.designation + ")" : "");
           if (typeof renderManageStudents === "function") renderManageStudents();
-          if (typeof renderFacultyDirectoryAdmin === "function") renderFacultyDirectoryAdmin();
         }
       }
     });
