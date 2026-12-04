@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Question Paper & Drawing Generator - Assent Public School</title>
+  <link rel="icon" type="image/jpeg" href="assets/aps-logo.jpg">
   <link rel="stylesheet" href="css/school-theme.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -78,11 +79,15 @@
       line-height: 1.35;
       display: flex;
       flex-direction: column;
+      position: relative;
     }
     .eco-header {
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
       border-bottom: 2px solid #000;
-      padding-bottom: 5px;
+      padding-bottom: 6px;
       margin-bottom: 6px;
     }
     .eco-header h1 {
@@ -132,7 +137,7 @@
       gap: 8px;
     }
 
-    /* RELIABLE 2-COLUMN GRID (NO HTML2PDF CLIPPING BUG) */
+    /* RELIABLE 2-COLUMN GRID */
     .eco-two-col-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -170,6 +175,16 @@
       border-bottom: 1px solid #000;
       padding: 2px 6px;
       margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .sec-marks-badge {
+      font-weight: 900;
+      font-size: 11.5px;
+      white-space: nowrap;
+      color: #000000;
     }
     .eco-item-line {
       margin-bottom: 3px;
@@ -270,8 +285,8 @@
     <div class="qp-card no-print">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <div>
-          <h2 style="margin:0; color:#0f172a;"><i class="fa fa-file-signature" style="color:#1e3a8a;"></i> Smart Question Paper & Drawing Builder</h2>
-          <small style="color:#475569;">Supports 10+ sections without clipping • Auto-preserves (i), (ii), (a), (b) numbering • Use <code>COLOR: A B C</code> for outline letters</small>
+          <h2 style="margin:0; color:#0f172a;"><i class="fa fa-file-signature" style="color:#1e3a8a;"></i> Smart Question Paper & Auto-Marking Builder</h2>
+          <small style="color:#475569;">Add <code>[10]</code> or <code>[5x2=10]</code> at end of section headings to auto-sum Full Marks • Or click <b>Auto-Distribute Marks</b></small>
         </div>
         <a href="teacher-panel.html" class="btn-sm-socket" style="text-decoration:none; padding:6px 12px;"><i class="fa fa-arrow-left"></i> Back to Panel</a>
       </div>
@@ -304,8 +319,8 @@
           <input type="text" id="qpSubject" class="input-ctrl" value="English" oninput="renderEcoPaper()">
         </div>
         <div>
-          <label style="font-size:12px; font-weight:700;">Full Marks:</label>
-          <input type="number" id="qpMarks" class="input-ctrl" value="100" oninput="renderEcoPaper()">
+          <label style="font-size:12px; font-weight:700;">Full Marks <span id="autoSumTag" style="color:#16a34a;"></span>:</label>
+          <input type="number" id="qpMarks" class="input-ctrl" value="100" oninput="renderEcoPaper(true)">
         </div>
         <div>
           <label style="font-size:12px; font-weight:700;">Time:</label>
@@ -321,11 +336,12 @@
         </div>
       </div>
 
-      <!-- 1-Click Quick Templates -->
+      <!-- 1-Click Quick Templates + Auto-Distribute Marks Button -->
       <div class="preset-bar">
         <button type="button" class="btn-preset" onclick="loadSampleClass2English()"><i class="fa fa-book"></i> Class 2 Full 10-Section Sample</button>
         <button type="button" class="btn-preset" onclick="loadPrePrimaryColorSample()"><i class="fa fa-paint-brush"></i> Play–UKG Outline Letters & Varnmala</button>
         <button type="button" class="btn-preset" onclick="loadDrawingPaperSample()"><i class="fa fa-palette"></i> Drawing Paper Mode</button>
+        <button type="button" class="btn-preset" style="background:#dcfce7; border-color:#16a34a; color:#15803d;" onclick="autoDistributeMarks()"><i class="fa fa-calculator"></i> Auto-Distribute Marks</button>
       </div>
 
       <!-- Drawing Image Upload & Built-in Shapes Strip -->
@@ -369,7 +385,7 @@
     };
 
     var SAMPLE_CLASS2_ENGLISH = [
-      "1) Answer the following questions:-",
+      "1) Answer the following questions:- [8x2=16]",
       "(i) Who do you think is speaking in the poem?",
       "(ii) What does the child do?",
       "(iii) Who was Ramu?",
@@ -379,7 +395,7 @@
       "(vii) Where did Pooh and his friend Piglet stay?",
       "(viii) Who sits at home and talks and sings?",
       "",
-      "2) Tick the correct options:-",
+      "2) Tick the correct options:- [5x2=10]",
       "(i) The poem is about:",
       "(a) butterflies [ ]  (b) storybooks [ ]  (c) daffodils [ ]",
       "(ii) It was a ________ morning.",
@@ -391,19 +407,19 @@
       "(v) Ramu's foot hit the:-",
       "(a) stone [ ]  (b) pot [ ]  (c) stick [ ]",
       "",
-      "3) Write 'T' for True and 'F' for False:-",
+      "3) Write 'T' for True and 'F' for False:- [4x2=8]",
       "(i) Robin was a brave boy.",
       "(ii) Pooh and Piglet lived in the forest.",
       "(iii) Ramu became rich in the end.",
       "(iv) The child loves to read storybooks.",
       "",
-      "4) Match the words with their meanings:-",
+      "4) Match the words with their meanings:- [4x2=8]",
       "afraid | scared",
       "tiny | very small",
       "forest | jungle",
       "gift | present",
       "",
-      "5) Fill in the blanks with the correct collective nouns:-",
+      "5) Fill in the blanks with the correct collective nouns:- [8x2=16]",
       "Hints:- herd, flight, bunch, pack, swarm, shoal, gang, school, litter.",
       "(i) A ________ of wolves.",
       "(ii) A ________ of fish.",
@@ -414,39 +430,39 @@
       "(vii) A ________ of thieves.",
       "(viii) A ________ of birds.",
       "",
-      "6) Write the opposite words of:-",
+      "6) Write the opposite words of:- [6x1=6]",
       "(i) inside   (ii) tall   (iii) sad   (iv) no   (v) day   (vi) happy",
       "",
-      "7) Complete the poem lines:-",
+      "7) Complete the poem lines:- [2x5=10]",
       "(i) When I was down beside the ________________________",
       "(ii) A wooden ________________________________________",
       "",
-      "8) Make plurals by adding -s or -es:-",
+      "8) Make plurals by adding -s or -es:- [6x1=6]",
       "bus | box | book | mango | toy | brush",
       "",
-      "9) Rearrange the jumbled letters to make words:-",
+      "9) Rearrange the jumbled letters to make words:- [4x2=8]",
       "KOOB | DERIB | GNIK | EERT",
       "",
-      "10) Write 5 lines on 'My Best Friend' or 'My School':-"
+      "10) Write 5 lines on 'My Best Friend' or 'My School':- [12]"
     ].join("\n");
 
     var SAMPLE_PREPRIMARY_COLOR = [
-      "1) Colour the given Capital Letters neatly:-",
+      "1) Colour the given Capital Letters neatly:- [20]",
       "COLOR: A   B   C   D",
       "",
-      "2) Colour the Numbers & Hindi Varnmala:-",
+      "2) Colour the Numbers & Hindi Varnmala:- [20]",
       "COLOR: 1   2   3   4",
       "COLOR: अ   आ   इ   ई",
       "",
-      "3) Match the same letters:-",
+      "3) Match the same letters:- [10]",
       "A | C",
       "B | A",
       "C | B"
     ].join("\n");
 
     var SAMPLE_DRAWING_PAPER = [
-      "1) Draw and colour the given picture neatly with crayons:-",
-      "2) Draw any two fruits (Apple, Banana) in the space below and colour them:-"
+      "1) Draw and colour the given picture neatly with crayons:- [30]",
+      "2) Draw any two fruits (Apple, Banana) in the space below and colour them:- [20]"
     ].join("\n");
 
     function loadSampleClass2English() {
@@ -509,13 +525,62 @@
       renderEcoPaper();
     }
 
-    // Detects top-level section headings like "1)", "1.", "Q1.", "10)", "A."
     function isSectionHeading(line) {
       return /^(?:Q\.?\s*)?\d{1,2}[\.\)]\s+\S+/i.test(line) || /^[A-Z][\.\)]\s+\S+/.test(line);
     }
 
     function hasExistingSubPrefix(line) {
       return /^(\([ivxlcdm]+\)|\([a-z0-9]+\)|[ivxlcdm]+[\.\)]|[a-z][\.\)])\s*/i.test(line);
+    }
+
+    function extractHeadingMarks(title) {
+      var cleanTitle = title;
+      var marksLabel = "";
+      var numericMarks = 0;
+
+      var bracketMatch = title.match(/\[\s*([^\]]+?)\s*\]\s*$/);
+      if (bracketMatch) {
+        var expr = bracketMatch[1].trim();
+        cleanTitle = title.replace(bracketMatch[0], "").trim();
+        var multMatch = expr.match(/^(\d+(?:\.\d+)?)\s*[xX\*]\s*(\d+(?:\.\d+)?)(?:\s*=\s*(\d+(?:\.\d+)?))?$/);
+        if (multMatch) {
+          var a = parseFloat(multMatch[1]);
+          var b = parseFloat(multMatch[2]);
+          numericMarks = multMatch[3] ? parseFloat(multMatch[3]) : (a * b);
+          marksLabel = "[" + a + "×" + b + "=" + numericMarks + "]";
+        } else if (!isNaN(parseFloat(expr))) {
+          numericMarks = parseFloat(expr);
+          marksLabel = "[" + numericMarks + "]";
+        } else {
+          marksLabel = "[" + expr + "]";
+        }
+      }
+      return { cleanTitle: cleanTitle, marksLabel: marksLabel, numericMarks: numericMarks };
+    }
+
+    function autoDistributeMarks() {
+      var totalTarget = parseInt(document.getElementById("qpMarks").value, 10) || 100;
+      var raw = document.getElementById("qpRawInput").value;
+      var lines = raw.split(/\r?\n/);
+      var headingIndices = [];
+
+      lines.forEach(function(l, idx) {
+        if (isSectionHeading(l.trim())) headingIndices.push(idx);
+      });
+
+      if (headingIndices.length === 0) return;
+
+      var base = Math.floor(totalTarget / headingIndices.length);
+      var rem = totalTarget - (base * headingIndices.length);
+
+      headingIndices.forEach(function(lineIdx, i) {
+        var clean = lines[lineIdx].trim().replace(/\[\s*[^\]]+\s*\]\s*$/, "").trim();
+        var secMark = base + (i === headingIndices.length - 1 ? rem : 0);
+        lines[lineIdx] = clean + " [" + secMark + "]";
+      });
+
+      document.getElementById("qpRawInput").value = lines.join("\n");
+      renderEcoPaper();
     }
 
     function renderHollowColorLine(rawLine) {
@@ -529,7 +594,7 @@
     }
 
     function renderSectionBlock(sec) {
-      var titleLower = sec.title.toLowerCase();
+      var titleLower = sec.cleanTitle.toLowerCase();
       var bodyHtml = "";
 
       var hasColorTokens = sec.items.some(function(it) { return /^COLOR:/i.test(it); });
@@ -556,21 +621,17 @@
       } else {
         var autoIdx = 1;
         bodyHtml = sec.items.map(function(item) {
-          // Hints line
           if (/^hints?\s*[:\-]/i.test(item)) {
             return '<div class="eco-item-line" style="font-style:italic; font-size:12px; margin-bottom:4px;"><b>' + item + '</b></div>';
           }
-          // Option line like (a) ... (b) ... (c) ...
           if (/^\(a\)/i.test(item)) {
             return '<div class="eco-option-line">' + item + '</div>';
           }
-          // Already numbered like (i), (ii), (a) -> preserve exact numbering without doubling
           if (hasExistingSubPrefix(item)) {
             var tfSuffix = ((titleLower.indexOf("true") !== -1 || titleLower.indexOf("false") !== -1) && item.indexOf("[") === -1)
               ? ' <b>[ &nbsp;&nbsp; ]</b>' : '';
             return '<div class="eco-item-line">' + item + tfSuffix + '</div>';
           }
-          // Unnumbered item -> add clean (i), (ii)... or (1), (2)...
           var prefix = "(" + autoIdx + ") ";
           autoIdx++;
           var tfTag = ((titleLower.indexOf("true") !== -1 || titleLower.indexOf("false") !== -1) && item.indexOf("[") === -1)
@@ -580,16 +641,18 @@
       }
 
       return '<div class="eco-section-block">' +
-        '<div class="eco-sec-title">' + sec.title + '</div>' +
+        '<div class="eco-sec-title">' +
+          '<span>' + sec.cleanTitle + '</span>' +
+          (sec.marksLabel ? '<span class="sec-marks-badge">' + sec.marksLabel + '</span>' : '') +
+        '</div>' +
         bodyHtml +
       '</div>';
     }
 
-    function buildSinglePaperMarkup() {
+    function buildSinglePaperMarkup(skipAutoSum) {
       var term = document.getElementById("qpTerm").value;
       var cls = document.getElementById("qpClass").value;
       var subj = document.getElementById("qpSubject").value;
-      var marks = document.getElementById("qpMarks").value;
       var time = document.getElementById("qpTime").value;
       var layout = document.getElementById("qpLayoutMode").value;
       var raw = document.getElementById("qpRawInput").value;
@@ -597,23 +660,39 @@
       var lines = raw.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
       var sections = [];
       var currentSec = null;
+      var autoSumTotal = 0;
 
       lines.forEach(function(line) {
         if (isSectionHeading(line)) {
-          currentSec = { title: line, items: [] };
+          var parsed = extractHeadingMarks(line);
+          autoSumTotal += parsed.numericMarks;
+          currentSec = {
+            cleanTitle: parsed.cleanTitle,
+            marksLabel: parsed.marksLabel,
+            items: []
+          };
           sections.push(currentSec);
         } else {
           if (!currentSec) {
-            currentSec = { title: "1) Answer the following:-", items: [] };
+            currentSec = { cleanTitle: "1) Answer the following:-", marksLabel: "", items: [] };
             sections.push(currentSec);
           }
           currentSec.items.push(line);
         }
       });
 
+      var marksInputEl = document.getElementById("qpMarks");
+      var tagEl = document.getElementById("autoSumTag");
+      if (!skipAutoSum && autoSumTotal > 0) {
+        marksInputEl.value = autoSumTotal;
+        if (tagEl) tagEl.innerText = "(Auto-Sum)";
+      } else if (tagEl) {
+        tagEl.innerText = "";
+      }
+      var marks = marksInputEl.value;
+
       var bodyContainerHtml = "";
       if (layout === "2col") {
-        // Balanced Left & Right Column Split (All 10+ sections render completely without clipping)
         var totalLines = sections.reduce(function(acc, s) { return acc + 2 + s.items.length; }, 0);
         var halfLines = Math.ceil(totalLines / 2);
         var running = 0;
@@ -651,9 +730,12 @@
 
       return '<div class="eco-paper-sheet">' +
         '<div class="eco-header">' +
-          '<h1>ASSENT PUBLIC SCHOOL</h1>' +
-          '<div class="sub-loc">Singhiya Khurd, Samastipur, Bihar - 848113</div>' +
-          '<div class="eco-term-pill">' + term + '</div>' +
+          '<img src="assets/aps-logo.jpg" onerror="this.style.display=\'none\'" style="width:54px; height:54px; border-radius:50%; border:1.5px solid #000; padding:1.5px; background:#fff;">' +
+          '<div style="text-align:center;">' +
+            '<h1>ASSENT PUBLIC SCHOOL</h1>' +
+            '<div class="sub-loc">Singhiya Khurd, Samastipur, Bihar - 848113</div>' +
+            '<div class="eco-term-pill">' + term + '</div>' +
+          '</div>' +
         '</div>' +
         '<div class="eco-meta-bar">' +
           '<span>Class: ' + cls + '</span>' +
@@ -671,10 +753,10 @@
       '</div>';
     }
 
-    function renderEcoPaper() {
+    function renderEcoPaper(skipAutoSum) {
       var layout = document.getElementById("qpLayoutMode").value;
       var preview = document.getElementById("ecoPaperPreviewArea");
-      var singleSheet = buildSinglePaperMarkup();
+      var singleSheet = buildSinglePaperMarkup(skipAutoSum);
 
       if (layout === "2up") {
         preview.innerHTML =
@@ -697,7 +779,7 @@
         margin: [5, 5, 5, 5],
         filename: "APS_" + cls + "_" + subj + "_Paper.pdf",
         image: { type: "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, scrollY: 0 },
+        html2canvas: { scale: 2, scrollY: 0, useCORS: true },
         jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
         pagebreak: { mode: ["css", "legacy"] }
       }).from(el).save();
