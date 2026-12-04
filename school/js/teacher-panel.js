@@ -1,6 +1,6 @@
 // =========================================================================
-// MASTER CONTROLLER FOR TEACHER PANEL & ADMINISTRATION
-// File: school/js/teacher-panel.js (Admin-Controlled Profiles + Request Linking)
+// MASTER CONTROLLER FOR SCHOOL TEACHER PANEL (OPERATIONAL TOOLS ONLY)
+// File: school/js/teacher-panel.js (Complete Full-File Replaceable Code)
 // =========================================================================
 
 let isClassLocked = false;
@@ -49,7 +49,6 @@ function verifyTeacherAccess() {
     }
     document.getElementById("teacherWorkspace").style.display = "block";
     renderManageStudents();
-    renderFacultyDirectoryAdmin();
   } else {
     alert("Incorrect Master Key. Access denied.");
   }
@@ -79,9 +78,6 @@ function switchAdminTab(tabId) {
   }
   if (tabId === "tabManage") {
     renderManageStudents();
-  }
-  if (tabId === "tabMedia") {
-    renderFacultyDirectoryAdmin();
   }
   if (tabId === "tabPapers") {
     renderSavedPapersFolder();
@@ -454,7 +450,7 @@ async function applyFeeChange(type) {
   alert("✅ Fee record cloud par update ho gaya!");
 }
 
-// 6. Ads & Notices
+// 6. Notices
 async function saveAdsSettings() {
   const marquee = document.getElementById("inputNoticeMarquee").value.trim();
   if (marquee) {
@@ -471,261 +467,7 @@ async function saveAdsSettings() {
   }
 }
 
-// 7. Admin-Controlled Faculty Profile Maker & Request Linking
-function getAllSavedTeachers() {
-  try {
-    return JSON.parse(localStorage.getItem("ak_school_teachers") || "[]");
-  } catch (e) {
-    return [];
-  }
-}
-
-async function approvePendingTeacher(reqId, categoryChoice) {
-  const teachers = getAllSavedTeachers();
-  const reqObj = teachers.find(item => String(item.id) === String(reqId));
-  if (!reqObj) return;
-
-  reqObj.status = "APPROVED";
-  if (categoryChoice) reqObj.institute = categoryChoice;
-  reqObj.updatedAt = Date.now();
-
-  if (window.SchoolDB && typeof SchoolDB.saveFacultyCloud === "function") {
-    await SchoolDB.saveFacultyCloud(reqObj);
-  } else {
-    localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
-  }
-
-  renderFacultyDirectoryAdmin();
-  alert("✅ " + reqObj.name + " (" + reqObj.email + ") approved!");
-}
-
-// Link incoming Gmail login request to a pre-created faculty/director profile
-async function linkPendingGmailToExistingProfile(reqId, targetProfileId) {
-  if (!targetProfileId) return;
-  const teachers = getAllSavedTeachers();
-  const reqObj = teachers.find(item => String(item.id) === String(reqId));
-  const targetObj = teachers.find(item => String(item.id) === String(targetProfileId));
-  if (!reqObj || !targetObj) return;
-
-  targetObj.email = reqObj.email;
-  if (!targetObj.photo && reqObj.photo) targetObj.photo = reqObj.photo;
-  targetObj.status = "APPROVED";
-  targetObj.updatedAt = Date.now();
-
-  if (window.SchoolDB && typeof SchoolDB.saveFacultyCloud === "function") {
-    await SchoolDB.saveFacultyCloud(targetObj);
-  }
-
-  // Delete temporary pending request entry
-  await deleteFacultyMember(reqId, true);
-  renderFacultyDirectoryAdmin();
-  alert("✅ Gmail (" + targetObj.email + ") ko '" + targetObj.name + " (" + targetObj.designation + ")' profile se link kar diya gaya!");
-}
-
-async function addFacultyMember() {
-  const editId = document.getElementById("facEditId") ? document.getElementById("facEditId").value.trim() : "";
-  const name = document.getElementById("facName").value.trim();
-  const email = document.getElementById("facEmail") ? document.getElementById("facEmail").value.toLowerCase().trim() : "";
-  const designation = document.getElementById("facDesig").value;
-  const institute = document.getElementById("facCategory") ? document.getElementById("facCategory").value : "school";
-  const classes = document.getElementById("facClasses").value.trim();
-  const subject = document.getElementById("facSubject").value.trim();
-  const mobile = document.getElementById("facMobile") ? document.getElementById("facMobile").value.trim() : "";
-  const photoInput = document.getElementById("facPhoto");
-
-  if (!name) {
-    alert("Kripya Faculty / Director / Principal ka naam darj karein.");
-    document.getElementById("facName").focus();
-    return;
-  }
-
-  let teachers = getAllSavedTeachers();
-  let existing = editId ? teachers.find(t => String(t.id) === String(editId)) : null;
-
-  let photoUrl = (existing && existing.photo)
-    ? existing.photo
-    : ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(name));
-
-  if (photoInput && photoInput.files && photoInput.files[0] && window.SchoolDB && SchoolDB.compressImageFile) {
-    photoUrl = await SchoolDB.compressImageFile(photoInput.files[0], 240, 280, 0.72);
-  }
-
-  const teacherObj = {
-    id: editId || ("fac_" + Date.now()),
-    name: name,
-    email: email,
-    designation: designation || "Assistant Teacher",
-    institute: institute || "school",
-    classes: classes || "All Classes",
-    subject: subject || "All Subjects",
-    mobile: mobile,
-    photo: photoUrl,
-    status: "APPROVED",
-    updatedAt: Date.now()
-  };
-
-  if (window.SchoolDB && typeof SchoolDB.saveFacultyCloud === "function") {
-    await SchoolDB.saveFacultyCloud(teacherObj);
-  } else {
-    const idx = teachers.findIndex(t => String(t.id) === String(teacherObj.id));
-    if (idx !== -1) teachers[idx] = teacherObj;
-    else teachers.push(teacherObj);
-    localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
-  }
-
-  resetFacultyForm();
-  renderFacultyDirectoryAdmin();
-  alert("✅ Faculty Profile & Designation app par save ho gayi!");
-}
-
-function resetFacultyForm() {
-  if (document.getElementById("facEditId")) document.getElementById("facEditId").value = "";
-  if (document.getElementById("facultyFormHeading")) {
-    document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-user-tie"></i> Create / Edit Faculty Profile & Designation';
-  }
-  document.getElementById("facName").value = "";
-  if (document.getElementById("facEmail")) document.getElementById("facEmail").value = "";
-  document.getElementById("facDesig").value = "Assistant Teacher";
-  if (document.getElementById("facCategory")) document.getElementById("facCategory").value = "school";
-  document.getElementById("facClasses").value = "";
-  document.getElementById("facSubject").value = "";
-  if (document.getElementById("facMobile")) document.getElementById("facMobile").value = "";
-  if (document.getElementById("facPhoto")) document.getElementById("facPhoto").value = "";
-  if (document.getElementById("btnCancelFacEdit")) document.getElementById("btnCancelFacEdit").style.display = "none";
-}
-
-function editFacultyMember(facId) {
-  const teachers = getAllSavedTeachers();
-  const t = teachers.find(item => String(item.id) === String(facId));
-  if (!t) return;
-
-  if (document.getElementById("facEditId")) document.getElementById("facEditId").value = t.id;
-  if (document.getElementById("facultyFormHeading")) {
-    document.getElementById("facultyFormHeading").innerHTML = '<i class="fa fa-edit"></i> Editing: ' + t.name;
-  }
-  document.getElementById("facName").value = t.name || "";
-  if (document.getElementById("facEmail")) document.getElementById("facEmail").value = t.email || "";
-  document.getElementById("facDesig").value = t.designation || "Assistant Teacher";
-  if (document.getElementById("facCategory")) document.getElementById("facCategory").value = t.institute || "school";
-  document.getElementById("facClasses").value = t.classes || "";
-  document.getElementById("facSubject").value = t.subject || "";
-  if (document.getElementById("facMobile")) document.getElementById("facMobile").value = t.mobile || "";
-  if (document.getElementById("btnCancelFacEdit")) document.getElementById("btnCancelFacEdit").style.display = "inline-block";
-}
-
-async function deleteFacultyMember(facId, skipConfirm) {
-  if (!skipConfirm && !confirm("Kya aap is faculty profile/request ko remove karna chahte hain?")) return;
-  const teachers = getAllSavedTeachers().filter(t => String(t.id) !== String(facId));
-  localStorage.setItem("ak_school_teachers", JSON.stringify(teachers));
-
-  if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
-    try {
-      await SchoolDB.getFirestore().collection("school_teachers").doc(String(facId)).delete();
-    } catch (e) {}
-  }
-  if (!skipConfirm) renderFacultyDirectoryAdmin();
-}
-
-function renderFacultyDirectoryAdmin() {
-  const allTeachers = getAllSavedTeachers();
-  const approvedAll = allTeachers.filter(t => t.status !== "PENDING");
-
-  // 1. Render Pending Gmail Access Requests (With Link-to-Existing-Profile Dropdown)
-  const pendingBox = document.getElementById("pendingTeacherRequestsBox");
-  const pendingGrid = document.getElementById("pendingRequestsGrid");
-  const pendingList = allTeachers.filter(t => t.status === "PENDING");
-
-  if (pendingBox && pendingGrid) {
-    if (pendingList.length > 0) {
-      pendingBox.style.display = "block";
-      const profileOptions = approvedAll.map(ap => `<option value="${ap.id}">${ap.name} (${ap.designation || 'Teacher'})</option>`).join("");
-
-      pendingGrid.innerHTML = pendingList.map(p => `
-        <div class="student-manage-card" style="border-left:4px solid #f59e0b; background:#fff;">
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-            <img src="${p.photo || 'https://api.dicebear.com/7.x/bottts/svg?seed=req'}" style="width:44px; height:44px; border-radius:50%; object-fit:cover;">
-            <div>
-              <h4 style="margin:0; font-size:14px;">${p.name}</h4>
-              <small style="color:#b45309; font-weight:700;">${p.email}</small>
-            </div>
-          </div>
-
-          ${approvedAll.length > 0 ? `
-            <div style="margin-bottom:8px;">
-              <select onchange="if(this.value) linkPendingGmailToExistingProfile('${p.id}', this.value);" class="input-ctrl" style="font-size:11.5px; padding:4px 8px;">
-                <option value="">-- Link to Pre-Created Profile --</option>
-                ${profileOptions}
-              </select>
-            </div>
-          ` : ''}
-
-          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
-            <button type="button" onclick="approvePendingTeacher('${p.id}', 'school')" style="background:#16a34a; color:#fff; border:none; padding:5px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Approve School</button>
-            <button type="button" onclick="approvePendingTeacher('${p.id}', 'coaching')" style="background:#2563eb; color:#fff; border:none; padding:5px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Approve Coaching</button>
-            <button type="button" onclick="approvePendingTeacher('${p.id}', 'both')" style="background:#0f172a; color:#fbbf24; border:none; padding:5px 9px; border-radius:6px; font-size:11px; font-weight:700; cursor:pointer;">Approve Both</button>
-            <button type="button" onclick="deleteFacultyMember('${p.id}')" class="btn-sm-danger" style="padding:5px 8px; font-size:11px; cursor:pointer;"><i class="fa fa-times"></i></button>
-          </div>
-        </div>
-      `).join("");
-    } else {
-      pendingBox.style.display = "none";
-    }
-  }
-
-  // 2. Render Approved Faculty Profiles
-  const grid = document.getElementById("adminFacultyDirectoryGrid");
-  if (!grid) return;
-
-  const filterCat = document.getElementById("filterFacultyCategory") ? document.getElementById("filterFacultyCategory").value : "all";
-  let approved = approvedAll;
-
-  if (filterCat !== "all") {
-    approved = approved.filter(t => (t.institute || "school") === filterCat);
-  }
-
-  if (approved.length === 0) {
-    grid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">Is category mein abhi koi faculty profile save nahi hai. Upar form se Director, Principal ya Teacher profile banayein.</div>';
-    return;
-  }
-
-  const catLabels = {
-    school: { text: "Assent Public School", bg: "#dbeafe", color: "#1e40af" },
-    coaching: { text: "AK Learning Point", bg: "#fef3c7", color: "#92400e" },
-    both: { text: "School + Coaching", bg: "#dcfce7", color: "#15803d" }
-  };
-
-  grid.innerHTML = approved.map(t => {
-    const badge = catLabels[t.institute || "school"] || catLabels.school;
-    const photo = t.photo || ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(t.name));
-    const linkedStatus = t.email ? `<small style="color:#15803d;"><b>Gmail Linked:</b> ${t.email}</small><br>` : `<small style="color:#d97706;"><b>Gmail:</b> Not logged in yet</small><br>`;
-    return `
-      <div class="student-manage-card" style="display:flex; flex-direction:column; justify-content:space-between;">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
-            <span style="background:${badge.bg}; color:${badge.color}; font-size:10.5px; font-weight:800; padding:3px 8px; border-radius:12px;">${badge.text}</span>
-            <span style="font-size:11px; font-weight:700; color:#475569;">${t.designation || 'Teacher'}</span>
-          </div>
-          <div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
-            <img src="${photo}" style="width:48px; height:54px; border-radius:8px; object-fit:cover; border:1px solid #cbd5e1;">
-            <div>
-              <h4 style="margin:0; font-size:14px;">${t.name}</h4>
-              <small style="color:#1e3a8a; font-weight:700;">${t.subject || 'All Subjects'}</small>
-            </div>
-          </div>
-          ${linkedStatus}
-          <small><b>Classes:</b> ${t.classes || 'All'}</small><br>
-          ${t.mobile ? `<small><b>Mobile:</b> ${t.mobile}</small>` : ''}
-        </div>
-        <div style="display:flex; gap:8px; margin-top:10px;">
-          <button type="button" onclick="editFacultyMember('${t.id}')" class="btn-sm-socket" style="flex:1; padding:5px; cursor:pointer;"><i class="fa fa-edit"></i> Edit Profile</button>
-          <button type="button" onclick="deleteFacultyMember('${t.id}')" class="btn-sm-danger" style="padding:5px 10px; cursor:pointer;"><i class="fa fa-trash"></i></button>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-// 8. Study Video Lecture Management
+// 7. Study Video Lecture Management
 async function addStudyVideo() {
   const title = document.getElementById("vidTitle").value.trim();
   const group = document.getElementById("vidClass").value;
@@ -760,7 +502,7 @@ async function addStudyVideo() {
   alert("✅ Video Lecture Saved & Published to School Feed!");
 }
 
-// 9. Organised Question Papers Folder (Session -> Term -> Class + Session Box)
+// 8. Organised Question Papers Folder (Session -> Term -> Class + Session Box)
 async function getAllSavedQuestionPapers() {
   let list = [];
   try {
