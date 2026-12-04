@@ -1,10 +1,11 @@
 // =========================================================================
 // STUDENT PORTAL ENGINE - ASSENT PUBLIC SCHOOL
-// File: school/js/student-portal.js (Persistent Login + Firestore Photo + Live Admit Card)
+// File: school/js/student-portal.js (Official A.P.S. Logo + Watermark + Live Admit Card)
 // =========================================================================
 
 var currentStudent = null;
 var cameraStream = null;
+var SCHOOL_LOGO_SRC = "assets/aps-logo.jpg";
 
 function normalizeCls(c) {
   return String(c || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -52,9 +53,6 @@ function setAuthOverlayVisible(visible) {
   }
 }
 
-// ----------------------------------------------------
-// 3MB–5MB CAMERA PHOTO AUTO-COMPRESSOR (~22KB JPEG)
-// ----------------------------------------------------
 function compressImageDataUrl(rawDataUrl) {
   return new Promise(function(resolve) {
     var img = new Image();
@@ -65,29 +63,18 @@ function compressImageDataUrl(rawDataUrl) {
       var h = img.height;
 
       if (w > h) {
-        if (w > maxW) {
-          h = Math.round((h * maxW) / w);
-          w = maxW;
-        }
+        if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
       } else {
-        if (h > maxH) {
-          w = Math.round((w * maxH) / h);
-          h = maxH;
-        }
+        if (h > maxH) { w = Math.round((w * maxH) / h); h = maxH; }
       }
 
       var canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
-      var ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, w, h);
-
-      var compressed = canvas.toDataURL("image/jpeg", 0.72);
-      resolve(compressed);
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL("image/jpeg", 0.72));
     };
-    img.onerror = function() {
-      resolve(rawDataUrl);
-    };
+    img.onerror = function() { resolve(rawDataUrl); };
     img.src = rawDataUrl;
   });
 }
@@ -116,7 +103,6 @@ async function verifyStudentCandidate(isAutoRestore) {
     }
   }
 
-  // Firebase Firestore sync if cache empty or auto-restoring
   if ((!students || students.length === 0) && typeof SchoolDB !== "undefined" && typeof SchoolDB.syncFromCloud === "function") {
     students = await SchoolDB.syncFromCloud();
   }
@@ -141,7 +127,6 @@ async function verifyStudentCandidate(isAutoRestore) {
     return;
   }
 
-  // Save persistent student session so they don't need to log in every time
   try {
     localStorage.setItem("aps_student_persistent_session", JSON.stringify({
       className: student.className || student.class,
@@ -255,9 +240,6 @@ async function saveStudentSelfDetails(e) {
   alert("Profile aur Photo permanently cloud par save ho gayi!");
 }
 
-// ----------------------------------------------------
-// CAMERA & AUTO-COMPRESS PHOTO ENGINE
-// ----------------------------------------------------
 function previewStudentPhoto(input) {
   if (input.files && input.files[0]) {
     var statusEl = document.getElementById("photoCompressStatus");
@@ -295,17 +277,7 @@ function openStudentCamera() {
   if (!modal) {
     modal = document.createElement("div");
     modal.id = "cameraModal";
-    modal.style.position = "fixed";
-    modal.style.top = "0";
-    modal.style.left = "0";
-    modal.style.width = "100vw";
-    modal.style.height = "100vh";
-    modal.style.background = "rgba(0,0,0,0.85)";
-    modal.style.zIndex = "99999";
-    modal.style.display = "flex";
-    modal.style.flexDirection = "column";
-    modal.style.alignItems = "center";
-    modal.style.justifyContent = "center";
+    modal.style.cssText = "position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.85); z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center;";
     modal.innerHTML =
       '<div style="background:#fff; padding:18px; border-radius:12px; text-align:center; max-width:340px; width:90%;">' +
         '<h4 style="margin:0 0 10px 0; color:#0f172a;"><i class="fas fa-camera"></i> Live Passport Photo</h4>' +
@@ -345,8 +317,7 @@ async function capturePhoto() {
 
   canvas.width = 240;
   canvas.height = 280;
-  var ctx = canvas.getContext("2d");
-  ctx.drawImage(video, 0, 0, 240, 280);
+  canvas.getContext("2d").drawImage(video, 0, 0, 240, 280);
 
   var compressedImg = canvas.toDataURL("image/jpeg", 0.72);
   await saveStudentPhotoEverywhere(compressedImg);
@@ -369,7 +340,7 @@ function closeCamera() {
 }
 
 // ----------------------------------------------------
-// 2. OFFICIAL 6:9 ID CARD
+// 2. OFFICIAL 6:9 ID CARD (WITH A.P.S. LOGO)
 // ----------------------------------------------------
 function renderStudentIDCard(s) {
   var box = document.getElementById("idCardContainer");
@@ -378,15 +349,18 @@ function renderStudentIDCard(s) {
   var photo = s.photo || ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(s.name || "Student"));
 
   var html =
-    '<div id="printableIdCard" class="official-id-card-6x9" style="width:290px; height:450px; aspect-ratio:6/9; background:#fff; border:2px solid #0f172a; border-radius:12px; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 8px 24px rgba(0,0,0,0.15);">' +
-      '<div style="background:linear-gradient(135deg, #0f172a, #1e3a8a); color:#fff; text-align:center; padding:10px 8px; border-bottom:3px solid #d97706;">' +
-        '<div style="font-size:14px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px;">ASSENT PUBLIC SCHOOL</div>' +
-        '<div style="font-size:9.5px; color:#93c5fd;">Singhiya Khurd, Samastipur, Bihar - 848113</div>' +
-        '<div style="font-size:8.5px; background:rgba(217,119,6,0.25); color:#fef3c7; display:inline-block; padding:2px 8px; border-radius:10px; margin-top:3px; font-weight:700;">IDENTITY CARD 2026-27</div>' +
+    '<div id="printableIdCard" class="official-id-card-6x9" style="width:290px; height:455px; aspect-ratio:6/9; background:#fff; border:2px solid #0f172a; border-radius:12px; overflow:hidden; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 8px 24px rgba(0,0,0,0.15);">' +
+      '<div style="background:linear-gradient(135deg, #0f172a, #1e3a8a); color:#fff; padding:8px 10px; border-bottom:3px solid #d97706; display:flex; align-items:center; gap:9px;">' +
+        '<img src="' + SCHOOL_LOGO_SRC + '" onerror="this.style.display=\'none\'" style="width:42px; height:42px; border-radius:50%; background:#ffffff; padding:1.5px; flex-shrink:0; border:1.5px solid #fbbf24;">' +
+        '<div style="text-align:left; line-height:1.2;">' +
+          '<div style="font-size:13px; font-weight:900; text-transform:uppercase; letter-spacing:0.3px;">ASSENT PUBLIC SCHOOL</div>' +
+          '<div style="font-size:8.5px; color:#93c5fd;">Singhiya Khurd, Samastipur - 848113</div>' +
+          '<div style="font-size:8px; background:rgba(217,119,6,0.3); color:#fef3c7; display:inline-block; padding:1px 7px; border-radius:8px; margin-top:2px; font-weight:700;">IDENTITY CARD 2026-27</div>' +
+        '</div>' +
       '</div>' +
 
-      '<div style="padding:10px 14px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">' +
-        '<div style="width:85px; height:100px; margin:0 auto; border:2px solid #1e3a8a; border-radius:8px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,0.12);">' +
+      '<div style="padding:10px 14px; flex:1; display:flex; flex-direction:column; justify-content:space-between; position:relative;">' +
+        '<div style="width:84px; height:98px; margin:0 auto; border:2px solid #1e3a8a; border-radius:8px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,0.12);">' +
           '<img src="' + photo + '" style="width:100%; height:100%; object-fit:cover;">' +
         '</div>' +
 
@@ -422,18 +396,17 @@ function renderStudentIDCard(s) {
 function downloadIdCardPDF() {
   var element = document.getElementById("printableIdCard");
   if (!element) return;
-  var opt = {
+  html2pdf().set({
     margin: [10, 10, 10, 10],
     filename: (currentStudent.name || "Student") + "_ID_Card.pdf",
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: { scale: 3, useCORS: true },
     jsPDF: { unit: 'mm', format: [100, 150], orientation: 'portrait' }
-  };
-  html2pdf().set(opt).from(element).save();
+  }).from(element).save();
 }
 
 // ----------------------------------------------------
-// 3. LIVE ADMIT CARD GENERATOR (LINKED TO EXAM PLANNER)
+// 3. LIVE ADMIT CARD GENERATOR (WITH LOGO & WATERMARK)
 // ----------------------------------------------------
 function renderAdmitCard(s) {
   var box = document.getElementById("admitCardContainer");
@@ -470,7 +443,7 @@ function renderAdmitCard(s) {
     var subj = isPrePrimary ? (r.ukg || "—") : (r.primary || "—");
 
     scheduleRowsHtml +=
-      '<tr style="background:' + (idx % 2 === 0 ? '#ffffff' : '#f8fafc') + ';">' +
+      '<tr style="background:' + (idx % 2 === 0 ? 'rgba(255,255,255,0.9)' : 'rgba(248,250,252,0.9)') + ';">' +
         '<td style="border:1px solid #94a3b8; padding:7px 8px; font-weight:700;">' + dStr + ' (' + dayStr + ')</td>' +
         '<td style="border:1px solid #94a3b8; padding:7px 8px;">' + (r.time || '09:00 to 11:00') + '</td>' +
         '<td style="border:1px solid #94a3b8; padding:7px 8px; font-weight:800; color:#0f172a;">' + subj + '</td>' +
@@ -484,63 +457,61 @@ function renderAdmitCard(s) {
       '<button onclick="window.print()" style="background:#0f172a; color:#fbbf24; border:none; padding:9px 16px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-print"></i> Print Admit Card</button>' +
     '</div>' +
 
-    '<div id="officialAdmitCardSheet" style="max-width:760px; margin:0 auto; background:#ffffff; border:2.5px solid #0f172a; border-radius:10px; padding:20px; font-family:\'Segoe UI\', Arial, sans-serif; color:#0f172a; box-shadow:0 8px 24px rgba(0,0,0,0.08);">' +
-      '<div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">' +
-        '<h2 style="margin:0; font-size:22px; font-weight:900; letter-spacing:0.6px; text-transform:uppercase;">ASSENT PUBLIC SCHOOL</h2>' +
-        '<p style="margin:2px 0; font-size:12px; color:#334155; font-weight:600;">Singhiya Khurd, Samastipur, Bihar - 848113</p>' +
-        '<div style="display:inline-block; background:#0f172a; color:#fbbf24; font-weight:800; font-size:12px; padding:4px 16px; border-radius:20px; margin-top:5px; letter-spacing:0.4px;">' +
-          'ADMIT CARD • ' + (noticeData.term || 'TERM-I') + ' EXAMINATION (' + (noticeData.session || '2026 - 27') + ')' +
-        '</div>' +
-      '</div>' +
+    '<div id="officialAdmitCardSheet" style="position:relative; max-width:760px; margin:0 auto; background:#ffffff; border:2.5px solid #0f172a; border-radius:10px; padding:20px; font-family:\'Segoe UI\', Arial, sans-serif; color:#0f172a; box-shadow:0 8px 24px rgba(0,0,0,0.08); overflow:hidden;">' +
+      '<img src="' + SCHOOL_LOGO_SRC + '" onerror="this.style.display=\'none\'" style="position:absolute; top:52%; left:50%; transform:translate(-50%, -50%); width:250px; opacity:0.07; pointer-events:none; z-index:0;">' +
 
-      '<div style="display:grid; grid-template-columns:1fr 95px; gap:14px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:12.5px;">' +
-        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 12px;">' +
-          '<div><b>Student Name:</b> <span style="text-transform:uppercase; font-weight:800;">' + (s.name || '—') + '</span></div>' +
-          '<div><b>Roll Number:</b> <span style="font-weight:800; color:#1e3a8a;">' + (s.rollNo || s.roll || '—') + '</span></div>' +
-          '<div><b>Class:</b> ' + (s.className || s.class || '—') + '</div>' +
-          '<div><b>Admission / Reg No:</b> ' + (s.regNo || 'PENDING') + '</div>' +
-          '<div><b>Father\'s Name:</b> ' + (s.father || '—') + '</div>' +
-          '<div><b>Mother\'s Name:</b> ' + (s.mother || '—') + '</div>' +
-          '<div><b>Mobile:</b> ' + (s.mobile1 || s.mobile || '—') + '</div>' +
-          '<div><b>Exam Fee Prescribed:</b> ' + examFeeText + '</div>' +
+      '<div style="position:relative; z-index:1;">' +
+        '<div style="display:flex; align-items:center; justify-content:center; gap:14px; border-bottom:2px solid #0f172a; padding-bottom:10px; margin-bottom:14px;">' +
+          '<img src="' + SCHOOL_LOGO_SRC + '" onerror="this.style.display=\'none\'" style="width:62px; height:62px; border-radius:50%; border:1.5px solid #0f172a; background:#fff; padding:2px;">' +
+          '<div style="text-align:center;">' +
+            '<h2 style="margin:0; font-size:22px; font-weight:900; letter-spacing:0.6px; text-transform:uppercase;">ASSENT PUBLIC SCHOOL</h2>' +
+            '<p style="margin:2px 0; font-size:12px; color:#334155; font-weight:600;">Singhiya Khurd, Samastipur, Bihar - 848113</p>' +
+            '<div style="display:inline-block; background:#0f172a; color:#fbbf24; font-weight:800; font-size:12px; padding:4px 16px; border-radius:20px; margin-top:5px; letter-spacing:0.4px;">' +
+              'ADMIT CARD • ' + (noticeData.term || 'TERM-I') + ' EXAMINATION (' + (noticeData.session || '2026 - 27') + ')' +
+            '</div>' +
+          '</div>' +
         '</div>' +
-        '<div style="text-align:center;">' +
-          '<img src="' + photo + '" style="width:85px; height:98px; object-fit:cover; border-radius:6px; border:2px solid #0f172a;">' +
-        '</div>' +
-      '</div>' +
 
-      '<table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:center; margin-bottom:14px;">' +
-        '<thead>' +
-          '<tr style="background:#1e3a8a; color:#ffffff;">' +
-            '<th style="border:1px solid #0f172a; padding:8px;">Date & Day</th>' +
-            '<th style="border:1px solid #0f172a; padding:8px;">Exam Timing</th>' +
-            '<th style="border:1px solid #0f172a; padding:8px;">Subject</th>' +
-            '<th style="border:1px solid #0f172a; padding:8px; width:22%;">Invigilator Sign</th>' +
-          '</tr>' +
-        '</thead>' +
-        '<tbody>' + scheduleRowsHtml + '</tbody>' +
-      '</table>' +
-
-      '<div style="background:#fefce8; border:1px solid #fde047; border-radius:6px; padding:8px 12px; font-size:11.5px; line-height:1.45; margin-bottom:26px;">' +
-        '<strong>Important Instructions:</strong>' +
-        '<ul style="margin:4px 0 0 18px; padding:0;">' +
-          '<li>Reach the examination hall at least 15 minutes before the scheduled time with this Admit Card.</li>' +
-          '<li>Clear all pending school & examination dues before <strong>' + formatDDMMYYYY(noticeData.feeLastDate) + '</strong>.</li>' +
-        '</ul>' +
-      '</div>' +
-
-      '<div style="display:flex; justify-content:space-between; align-items:flex-end; padding:0 16px; font-size:12px; font-weight:700;">' +
-        '<div style="text-align:center;">' +
-          '<div>____________________</div>' +
-          '<div style="margin-top:4px;">Class Teacher</div>' +
+        '<div style="display:grid; grid-template-columns:1fr 95px; gap:14px; background:rgba(248,250,252,0.92); border:1px solid #cbd5e1; border-radius:8px; padding:12px 14px; margin-bottom:14px; font-size:12.5px;">' +
+          '<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px 12px;">' +
+            '<div><b>Student Name:</b> <span style="text-transform:uppercase; font-weight:800;">' + (s.name || '—') + '</span></div>' +
+            '<div><b>Roll Number:</b> <span style="font-weight:800; color:#1e3a8a;">' + (s.rollNo || s.roll || '—') + '</span></div>' +
+            '<div><b>Class:</b> ' + (s.className || s.class || '—') + '</div>' +
+            '<div><b>Admission / Reg No:</b> ' + (s.regNo || 'PENDING') + '</div>' +
+            '<div><b>Father\'s Name:</b> ' + (s.father || '—') + '</div>' +
+            '<div><b>Mother\'s Name:</b> ' + (s.mother || '—') + '</div>' +
+            '<div><b>Mobile:</b> ' + (s.mobile1 || s.mobile || '—') + '</div>' +
+            '<div><b>Exam Fee Prescribed:</b> ' + examFeeText + '</div>' +
+          '</div>' +
+          '<div style="text-align:center;">' +
+            '<img src="' + photo + '" style="width:85px; height:98px; object-fit:cover; border-radius:6px; border:2px solid #0f172a;">' +
+          '</div>' +
         '</div>' +
-        '<div style="text-align:center;">' +
-          '<div>____________________</div>' +
-          '<div style="margin-top:4px;">Principal</div>' +
+
+        '<table style="width:100%; border-collapse:collapse; font-size:12.5px; text-align:center; margin-bottom:14px;">' +
+          '<thead>' +
+            '<tr style="background:#1e3a8a; color:#ffffff;">' +
+              '<th style="border:1px solid #0f172a; padding:8px;">Date & Day</th>' +
+              '<th style="border:1px solid #0f172a; padding:8px;">Exam Timing</th>' +
+              '<th style="border:1px solid #0f172a; padding:8px;">Subject</th>' +
+              '<th style="border:1px solid #0f172a; padding:8px; width:22%;">Invigilator Sign</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' + scheduleRowsHtml + '</tbody>' +
+        '</table>' +
+
+        '<div style="background:#fefce8; border:1px solid #fde047; border-radius:6px; padding:8px 12px; font-size:11.5px; line-height:1.45; margin-bottom:26px;">' +
+          '<strong>Important Instructions:</strong>' +
+          '<ul style="margin:4px 0 0 18px; padding:0;">' +
+            '<li>Reach the examination hall at least 15 minutes before the scheduled time with this Admit Card.</li>' +
+            '<li>Clear all pending school & examination dues before <strong>' + formatDDMMYYYY(noticeData.feeLastDate) + '</strong>.</li>' +
+          '</ul>' +
         '</div>' +
-        '<div style="text-align:center;">' +
-          '<div><strong>' + (noticeData.directorName || 'Govind Kumar Thakur') + '</strong></div>' +
-          '<div style="font-size:10.5px; color:#475569;">Director (' + (noticeData.directorMobile || '7739400300') + ')</div>' +
+
+        '<div style="display:flex; justify-content:space-between; align-items:flex-end; padding:0 16px; font-size:12px; font-weight:700;">' +
+          '<div style="text-align:center;"><div>____________________</div><div style="margin-top:4px;">Class Teacher</div></div>' +
+          '<div style="text-align:center;"><div>____________________</div><div style="margin-top:4px;">Principal</div></div>' +
+          '<div style="text-align:center;"><div><strong>' + (noticeData.directorName || 'Govind Kumar Thakur') + '</strong></div><div style="font-size:10.5px; color:#475569;">Director (' + (noticeData.directorMobile || '7739400300') + ')</div></div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -551,18 +522,17 @@ function renderAdmitCard(s) {
 function downloadAdmitCardPDF() {
   var element = document.getElementById("officialAdmitCardSheet");
   if (!element) return;
-  var opt = {
+  html2pdf().set({
     margin: [8, 8, 8, 8],
     filename: (currentStudent.name || "Student") + "_Admit_Card.pdf",
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: { scale: 2, useCORS: true },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  };
-  html2pdf().set(opt).from(element).save();
+  }).from(element).save();
 }
 
 // ----------------------------------------------------
-// 4. OFFICIAL SINGLE A4 REPORT CARD WITH AUTO-SUM
+// 4. OFFICIAL SINGLE A4 REPORT CARD (WITH LOGO & WATERMARK)
 // ----------------------------------------------------
 function renderResults(s) {
   var box = document.getElementById("studentResultsContainer");
@@ -612,66 +582,64 @@ function renderResults(s) {
       '<button onclick="window.print()" style="background:#0f172a; color:#fff; border:none; padding:8px 16px; border-radius:6px; font-weight:700; cursor:pointer;"><i class="fa fa-print"></i> Print Marksheet</button>' +
     '</div>' +
 
-    '<div id="officialA4ReportSheet" style="max-width:800px; margin:0 auto; background:#fff; border:3px double #0f172a; padding:24px; border-radius:8px; font-family:\'Segoe UI\', Tahoma, sans-serif; box-shadow:0 8px 24px rgba(0,0,0,0.08);">' +
-      '<div style="text-align:center; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:15px;">' +
-        '<h2 style="margin:0; font-size:24px; color:#0f172a; letter-spacing:1px; text-transform:uppercase;">ASSENT PUBLIC SCHOOL</h2>' +
-        '<p style="margin:2px 0; font-size:11.5px; color:#475569;">Singhiya Khurd, Samastipur, Bihar - 848113</p>' +
-        '<p style="margin:2px 0; font-size:10.5px; color:#64748b;">Recognized / Affiliated Curriculum • Academic Session 2026-2027</p>' +
-        '<div style="display:inline-block; background:#d97706; color:#fff; font-weight:800; font-size:11px; padding:2px 14px; border-radius:12px; margin-top:4px; text-transform:uppercase;">OFFICIAL PROGRESS REPORT CARD (' + (m.term || 'TERM 1') + ')</div>' +
-      '</div>' +
+    '<div id="officialA4ReportSheet" style="position:relative; max-width:800px; margin:0 auto; background:#fff; border:3px double #0f172a; padding:24px; border-radius:8px; font-family:\'Segoe UI\', Tahoma, sans-serif; box-shadow:0 8px 24px rgba(0,0,0,0.08); overflow:hidden;">' +
+      '<img src="' + SCHOOL_LOGO_SRC + '" onerror="this.style.display=\'none\'" style="position:absolute; top:54%; left:50%; transform:translate(-50%, -50%); width:270px; opacity:0.07; pointer-events:none; z-index:0;">' +
 
-      '<div style="display:grid; grid-template-columns: 1fr 100px; gap:15px; background:#f8fafc; padding:12px 16px; border-radius:6px; border:1px solid #e2e8f0; margin-bottom:18px; font-size:12px;">' +
-        '<div style="line-height:1.6;">' +
-          '<div><b>Candidate Name:</b> <span style="text-transform:uppercase; font-weight:800; color:#0f172a;">' + s.name + '</span></div>' +
-          '<div><b>Class & Section:</b> Class ' + (s.className || s.class) + ' | <b>Roll No:</b> ' + (s.rollNo || s.roll) + '</div>' +
-          '<div><b>Admission / Reg No:</b> ' + (s.regNo || 'REG-PENDING') + '</div>' +
-          '<div><b>Father\'s Name:</b> ' + (s.father || 'Not Updated') + '</div>' +
-          '<div><b>Mother\'s Name:</b> ' + (s.mother || 'Not Updated') + '</div>' +
-          '<div><b>Contact:</b> ' + (s.mobile1 || s.mobile || '—') + '</div>' +
+      '<div style="position:relative; z-index:1;">' +
+        '<div style="display:flex; align-items:center; justify-content:center; gap:14px; border-bottom:2px solid #0f172a; padding-bottom:12px; margin-bottom:15px;">' +
+          '<img src="' + SCHOOL_LOGO_SRC + '" onerror="this.style.display=\'none\'" style="width:66px; height:66px; border-radius:50%; border:1.5px solid #0f172a; background:#fff; padding:2px;">' +
+          '<div style="text-align:center;">' +
+            '<h2 style="margin:0; font-size:24px; color:#0f172a; letter-spacing:1px; text-transform:uppercase;">ASSENT PUBLIC SCHOOL</h2>' +
+            '<p style="margin:2px 0; font-size:11.5px; color:#475569;">Singhiya Khurd, Samastipur, Bihar - 848113</p>' +
+            '<p style="margin:2px 0; font-size:10.5px; color:#64748b;">Recognized / Affiliated Curriculum • Academic Session 2026-2027</p>' +
+            '<div style="display:inline-block; background:#d97706; color:#fff; font-weight:800; font-size:11px; padding:2px 14px; border-radius:12px; margin-top:4px; text-transform:uppercase;">OFFICIAL PROGRESS REPORT CARD (' + (m.term || 'TERM 1') + ')</div>' +
+          '</div>' +
         '</div>' +
-        '<div style="text-align:center;">' +
-          '<img src="' + photo + '" style="width:85px; height:95px; object-fit:cover; border-radius:6px; border:2px solid #0f172a;">' +
-        '</div>' +
-      '</div>' +
 
-      '<table style="width:100%; border-collapse:collapse; margin-bottom:16px; font-size:12.5px;">' +
-        '<thead>' +
-          '<tr style="background:#0f172a; color:#fff;">' +
-            '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;">Subject Name</th>' +
-            '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:center;">Max Marks</th>' +
-            '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:center;">Passing Marks</th>' +
-            '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:center;">Marks Obtained</th>' +
-            '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:center;">Grade</th>' +
-          '</tr>' +
-        '</thead>' +
-        '<tbody>' +
-          '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>Hindi</b></td><td style="border:1px solid #cbd5e1; text-align:center;">100</td><td style="border:1px solid #cbd5e1; text-align:center;">33</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + h + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (h>=60?'A':'B') + '</td></tr>' +
-          '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>English</b></td><td style="border:1px solid #cbd5e1; text-align:center;">100</td><td style="border:1px solid #cbd5e1; text-align:center;">33</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + e + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (e>=60?'A':'B') + '</td></tr>' +
-          '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>Mathematics</b></td><td style="border:1px solid #cbd5e1; text-align:center;">100</td><td style="border:1px solid #cbd5e1; text-align:center;">33</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + math + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (math>=60?'A':'B') + '</td></tr>' +
-          '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>EVS / Science</b></td><td style="border:1px solid #cbd5e1; text-align:center;">100</td><td style="border:1px solid #cbd5e1; text-align:center;">33</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + evs + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (evs>=60?'A':'B') + '</td></tr>' +
-          (m.drawing !== undefined ? '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>Drawing</b></td><td style="border:1px solid #cbd5e1; text-align:center;">50</td><td style="border:1px solid #cbd5e1; text-align:center;">17</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + draw + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (draw>=30?'A':'B') + '</td></tr>' : '') +
-        '</tbody>' +
-      '</table>' +
-
-      '<div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; background:#f1f5f9; padding:10px; border-radius:6px; border:1px solid #cbd5e1; margin-bottom:35px; text-align:center; font-size:12px;">' +
-        '<div><b>Max Marks:</b><br>' + maxTotal + '</div>' +
-        '<div><b>Marks Obtained:</b><br><span style="font-weight:800; color:#1e3a8a; font-size:14px;">' + calculatedTotal + '</span></div>' +
-        '<div><b>Percentage:</b><br><span style="font-weight:800; color:#16a34a; font-size:14px;">' + calculatedPct + '%</span></div>' +
-        '<div><b>Final Result:</b><br><span style="font-weight:800; color:#0f172a;">PASSED (' + grade + ')</span></div>' +
-      '</div>' +
-
-      '<div style="display:flex; justify-content:space-between; padding:0 20px; font-size:12px; font-weight:700; color:#0f172a;">' +
-        '<div style="text-align:center;">' +
-          '<div>____________________</div>' +
-          '<div style="margin-top:4px;">Class Teacher</div>' +
+        '<div style="display:grid; grid-template-columns: 1fr 100px; gap:15px; background:rgba(248,250,252,0.92); padding:12px 16px; border-radius:6px; border:1px solid #e2e8f0; margin-bottom:18px; font-size:12px;">' +
+          '<div style="line-height:1.6;">' +
+            '<div><b>Candidate Name:</b> <span style="text-transform:uppercase; font-weight:800; color:#0f172a;">' + s.name + '</span></div>' +
+            '<div><b>Class & Section:</b> Class ' + (s.className || s.class) + ' | <b>Roll No:</b> ' + (s.rollNo || s.roll) + '</div>' +
+            '<div><b>Admission / Reg No:</b> ' + (s.regNo || 'REG-PENDING') + '</div>' +
+            '<div><b>Father\'s Name:</b> ' + (s.father || 'Not Updated') + '</div>' +
+            '<div><b>Mother\'s Name:</b> ' + (s.mother || 'Not Updated') + '</div>' +
+            '<div><b>Contact:</b> ' + (s.mobile1 || s.mobile || '—') + '</div>' +
+          '</div>' +
+          '<div style="text-align:center;">' +
+            '<img src="' + photo + '" style="width:85px; height:95px; object-fit:cover; border-radius:6px; border:2px solid #0f172a;">' +
+          '</div>' +
         '</div>' +
-        '<div style="text-align:center;">' +
-          '<div><b>G. K. Thakur</b></div>' +
-          '<div style="margin-top:2px; font-size:11px; color:#475569;">Director (Assent Public School)</div>' +
+
+        '<table style="width:100%; border-collapse:collapse; margin-bottom:16px; font-size:12.5px;">' +
+          '<thead>' +
+            '<tr style="background:#0f172a; color:#fff;">' +
+              '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;">Subject Name</th>' +
+              '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:center;">Max Marks</th>' +
+              '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:center;">Passing Marks</th>' +
+              '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:center;">Marks Obtained</th>' +
+              '<th style="border:1px solid #cbd5e1; padding:8px 10px; text-align:center;">Grade</th>' +
+            '</tr>' +
+          '</thead>' +
+          '<tbody>' +
+            '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>Hindi</b></td><td style="border:1px solid #cbd5e1; text-align:center;">100</td><td style="border:1px solid #cbd5e1; text-align:center;">33</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + h + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (h>=60?'A':'B') + '</td></tr>' +
+            '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>English</b></td><td style="border:1px solid #cbd5e1; text-align:center;">100</td><td style="border:1px solid #cbd5e1; text-align:center;">33</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + e + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (e>=60?'A':'B') + '</td></tr>' +
+            '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>Mathematics</b></td><td style="border:1px solid #cbd5e1; text-align:center;">100</td><td style="border:1px solid #cbd5e1; text-align:center;">33</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + math + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (math>=60?'A':'B') + '</td></tr>' +
+            '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>EVS / Science</b></td><td style="border:1px solid #cbd5e1; text-align:center;">100</td><td style="border:1px solid #cbd5e1; text-align:center;">33</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + evs + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (evs>=60?'A':'B') + '</td></tr>' +
+            (m.drawing !== undefined ? '<tr><td style="border:1px solid #cbd5e1; padding:8px 10px; text-align:left;"><b>Drawing</b></td><td style="border:1px solid #cbd5e1; text-align:center;">50</td><td style="border:1px solid #cbd5e1; text-align:center;">17</td><td style="border:1px solid #cbd5e1; text-align:center;"><b>' + draw + '</b></td><td style="border:1px solid #cbd5e1; text-align:center;">' + (draw>=30?'A':'B') + '</td></tr>' : '') +
+          '</tbody>' +
+        '</table>' +
+
+        '<div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; background:#f1f5f9; padding:10px; border-radius:6px; border:1px solid #cbd5e1; margin-bottom:35px; text-align:center; font-size:12px;">' +
+          '<div><b>Max Marks:</b><br>' + maxTotal + '</div>' +
+          '<div><b>Marks Obtained:</b><br><span style="font-weight:800; color:#1e3a8a; font-size:14px;">' + calculatedTotal + '</span></div>' +
+          '<div><b>Percentage:</b><br><span style="font-weight:800; color:#16a34a; font-size:14px;">' + calculatedPct + '%</span></div>' +
+          '<div><b>Final Result:</b><br><span style="font-weight:800; color:#0f172a;">PASSED (' + grade + ')</span></div>' +
         '</div>' +
-        '<div style="text-align:center;">' +
-          '<div>____________________</div>' +
-          '<div style="margin-top:4px;">Principal Signature</div>' +
+
+        '<div style="display:flex; justify-content:space-between; padding:0 20px; font-size:12px; font-weight:700; color:#0f172a;">' +
+          '<div style="text-align:center;"><div>____________________</div><div style="margin-top:4px;">Class Teacher</div></div>' +
+          '<div style="text-align:center;"><div><b>G. K. Thakur</b></div><div style="margin-top:2px; font-size:11px; color:#475569;">Director (Assent Public School)</div></div>' +
+          '<div style="text-align:center;"><div>____________________</div><div style="margin-top:4px;">Principal Signature</div></div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -682,14 +650,13 @@ function renderResults(s) {
 function downloadReportCardPDF() {
   var element = document.getElementById("officialA4ReportSheet");
   if (!element) return;
-  var opt = {
+  html2pdf().set({
     margin: [10, 10, 10, 10],
     filename: (currentStudent.name || "Student") + "_Report_Card.pdf",
     image: { type: 'jpeg', quality: 0.98 },
     html2canvas: { scale: 2, useCORS: true },
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  };
-  html2pdf().set(opt).from(element).save();
+  }).from(element).save();
 }
 
 // ----------------------------------------------------
