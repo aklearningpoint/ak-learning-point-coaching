@@ -1,5 +1,5 @@
 // =========================================================================
-// ASSENT PUBLIC SCHOOL - 100% FIREBASE FIRESTORE & GMAIL AUTH ENGINE
+// ASSENT PUBLIC SCHOOL - 100% FIREBASE FIRESTORE & ADMIN-CONTROLLED AUTH
 // File: school/js/school-db.js (Connected to ak-learning-point-coaching)
 // =========================================================================
 
@@ -14,10 +14,9 @@
     measurementId: "G-KTQ1C55LRM"
   };
 
-  // Director / Super Admin Master Emails (Always Allowed)
+  // SOLE SUPER ADMIN (OWNER) WHITELIST
   var SUPER_ADMIN_EMAILS = [
-    "aklearningpoint@gmail.com",
-    "assentpublicschool@gmail.com"
+    "aklearningpoint@gmail.com"
   ];
 
   var db = null;
@@ -114,7 +113,7 @@
     compressImageFile: compressImageFile,
 
     // ---------------------------------------------------------
-    // 1. GMAIL-BASED TEACHER VERIFICATION (NO PASSKEY NEEDED)
+    // 1. ADMIN-CONTROLLED GMAIL LOGIN & PROFILE MAPPING
     // ---------------------------------------------------------
     loginTeacherWithGmail: async function(requestedPortal) {
       if (!auth) {
@@ -125,47 +124,121 @@
         var cred = await auth.signInWithPopup(provider);
         var user = cred.user;
         var email = String(user.email || "").toLowerCase().trim();
+        var cleanDocId = "gmail_" + email.replace(/[^a-z0-9]/g, "_");
 
-        if (SUPER_ADMIN_EMAILS.indexOf(email) !== -1) {
+        var allTeachers = getLocalJSON("ak_school_teachers", []);
+        if (db) {
+          try {
+            var allSnap = await db.collection("school_teachers").get();
+            allTeachers = [];
+            allSnap.forEach(function(d) { allTeachers.push(d.data()); });
+            setLocalJSON("ak_school_teachers", allTeachers);
+          } catch (e) {}
+        }
+
+        // Check if Sole Super Admin (Ankur Kumar)
+        var isSuperAdmin = (SUPER_ADMIN_EMAILS.indexOf(email) !== -1);
+        if (isSuperAdmin) {
+          var existingAdmin = allTeachers.find(function(t) {
+            return String(t.email || "").toLowerCase().trim() === email;
+          });
+
+          var adminProfile = existingAdmin || {
+            id: cleanDocId,
+            name: user.displayName || "Ankur Kumar",
+            email: email,
+            designation: "System Admin",
+            institute: "both",
+            classes: "All Classes",
+            subject: "Administration",
+            mobile: "",
+            photo: user.photoURL || "",
+            status: "APPROVED",
+            isSuperAdmin: true,
+            updatedAt: Date.now()
+          };
+          adminProfile.status = "APPROVED";
+          adminProfile.isSuperAdmin = true;
+
+          await this.saveFacultyCloud(adminProfile);
+
           var adminSess = {
-            name: user.displayName || "Director / Admin",
+            name: adminProfile.name,
             email: email,
             role: "both",
-            designation: "Director / Admin",
-            photo: user.photoURL || "",
+            designation: adminProfile.designation || "System Admin",
+            isSuperAdmin: true,
+            photo: adminProfile.photo || "",
             loggedAt: Date.now()
           };
           localStorage.setItem("aps_teacher_persistent_session", JSON.stringify(adminSess));
           return { ok: true, session: adminSess };
         }
 
-        var matchedTeacher = null;
-        if (db) {
-          var snap = await db.collection("school_teachers").where("email", "==", email).limit(1).get();
-          if (!snap.empty) {
-            matchedTeacher = snap.docs[0].data();
+        // 1. Match by Gmail first
+        var matchedTeacher = allTeachers.find(function(t) {
+          return String(t.email || "").toLowerCase().trim() === email;
+        });
+
+        // 2. If Admin pre-created their profile by Name (without Gmail), link their Gmail automatically if status is APPROVED
+        if (!matchedTeacher && user.displayName) {
+          var loginNameNorm = String(user.displayName).toLowerCase().replace(/[^a-z0-9]/g, "");
+          var preCreatedByName = allTeachers.find(function(t) {
+            var pNorm = String(t.name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+            return pNorm && loginNameNorm && (pNorm === loginNameNorm) && t.status === "APPROVED" && !t.email;
+          });
+          if (preCreatedByName) {
+            preCreatedByName.email = email;
+            if (!preCreatedByName.photo && user.photoURL) preCreatedByName.photo = user.photoURL;
+            await this.saveFacultyCloud(preCreatedByName);
+            matchedTeacher = preCreatedByName;
           }
         }
-        if (!matchedTeacher) {
-          var localTeachers = getLocalJSON("ak_school_teachers", []);
-          matchedTeacher = localTeachers.find(function(t) {
-            return String(t.email || "").toLowerCase().trim() === email;
-          });
-        }
 
+        // 3. If not found, submit Pending Request so Admin can assign their pre-created profile or approve them
         if (!matchedTeacher) {
+          var pendingReq = {
+            id: cleanDocId,
+            name: user.displayName || email.split("@")[0],
+            email: email,
+            designation: "Assistant Teacher",
+            institute: requestedPortal || "school",
+            classes: "Pending",
+            subject: "Pending",
+            mobile: "",
+            photo: user.photoURL || ("https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(email)),
+            status: "PENDING",
+            requestedAt: Date.now(),
+            updatedAt: Date.now()
+          };
+          await this.saveFacultyCloud(pendingReq);
           await auth.signOut();
           return {
             ok: false,
-            msg: "Access Denied: Gmail (" + email + ") abhi Admin dwara verified nahi hai. Director se apna Gmail verify karwayein."
+            pending: true,
+            msg: "✅ Access Request Sent!\nAapka Gmail (" + email + ") Admin approval ke liye bhej diya gaya hai.\n\nAdmin (Ankur Kumar) ko call karke apni profile se link/approve karwayein, phir dubara Google se login karein."
           };
+        }
+
+        if (matchedTeacher.status === "PENDING") {
+          await auth.signOut();
+          return {
+            ok: false,
+            pending: true,
+            msg: "⏳ Approval Pending!\nAapki request (" + email + ") abhi Admin ke paas pending hai. Admin ko call karke approve karwayein."
+          };
+        }
+
+        if (matchedTeacher.status === "BLOCKED") {
+          await auth.signOut();
+          return { ok: false, msg: "Access Blocked by Admin for " + email };
         }
 
         var inst = matchedTeacher.institute || "school";
         if (requestedPortal && inst !== "both" && inst !== requestedPortal) {
           return {
             ok: false,
-            msg: "Yeh Gmail sirf '" + (inst === "school" ? "Assent Public School" : "AK Learning Point Coaching") + "' ke liye authorized hai."
+            msg: "Yeh Gmail sirf '" + (inst === "school" ? "Assent Public School" : "AK Learning Point Coaching") + "' ke liye approved hai."
           };
         }
 
@@ -174,6 +247,7 @@
           email: email,
           role: inst,
           designation: matchedTeacher.designation || "Teacher",
+          isSuperAdmin: false,
           photo: matchedTeacher.photo || user.photoURL || "",
           loggedAt: Date.now()
         };
@@ -269,7 +343,7 @@
       }
       var list = getLocalJSON("ak_school_teachers", []);
       var idx = list.findIndex(function(t) { return String(t.id) === String(teacherObj.id); });
-      if (idx !== -1) list[idx] = teacherObj;
+      if (idx !== -1) list[idx] = Object.assign({}, list[idx], teacherObj);
       else list.push(teacherObj);
       setLocalJSON("ak_school_teachers", list);
 
@@ -319,7 +393,7 @@
         var tSnap = await db.collection("school_teachers").get();
         var tList = [];
         tSnap.forEach(function(doc) { tList.push(doc.data()); });
-        if (tList.length > 0) setLocalJSON("ak_school_teachers", tList);
+        setLocalJSON("ak_school_teachers", tList);
       } catch (err) {}
 
       try {
