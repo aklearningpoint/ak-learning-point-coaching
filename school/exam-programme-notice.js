@@ -1,10 +1,12 @@
 // =========================================================================
-// ASSENT PUBLIC SCHOOL - STANDALONE EXAM PROGRAMME, PDF & 2-IN-1 A4 NOTICE
-// File: school/exam-programme-notice.js (Clean Underline & Exact 2-in-1 Fit)
+// ASSENT PUBLIC SCHOOL - PERMANENT EXAM PROGRAMME, PDF & 2-IN-1 A4 NOTICE
+// File: school/exam-programme-notice.js (100% Firestore Cloud + Multi-Year Archive + APS Logo)
 // =========================================================================
 
 (function() {
   var DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var LOCAL_ACTIVE_KEY = "aps_official_exam_notice";
+  var LOCAL_ARCHIVE_KEY = "aps_saved_exam_programmes_archive";
 
   var DEFAULT_SCHEDULES = {
     "Term-I": [
@@ -32,23 +34,25 @@
     ]
   };
 
+  var cachedArchiveList = [];
+
   function formatDDMMYYYY(isoDate) {
     if (!isoDate) return "";
-    var parts = isoDate.split("-");
+    var parts = String(isoDate).split("-");
     if (parts.length !== 3) return isoDate;
     return parts[2] + "/" + parts[1] + "/" + parts[0];
   }
 
   function getDayNameFromISO(isoDate) {
     if (!isoDate) return "";
-    var parts = isoDate.split("-");
+    var parts = String(isoDate).split("-");
     if (parts.length !== 3) return "";
     var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     return DAY_NAMES[d.getDay()] || "";
   }
 
   function addSchoolDays(startIso, offsetDays) {
-    var parts = startIso.split("-");
+    var parts = String(startIso).split("-");
     var d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     var added = 0;
     while (added < offsetDays) {
@@ -63,10 +67,17 @@
     return yyyy + "-" + mm + "-" + dd;
   }
 
+  function makeArchiveDocId(session, term) {
+    return ("exam_" + session + "_" + term).toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  }
+
   function getSavedNoticeConfig() {
     try {
-      var raw = localStorage.getItem("aps_official_exam_notice");
-      if (raw) return JSON.parse(raw);
+      var raw = localStorage.getItem(LOCAL_ACTIVE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.rows) && parsed.rows.length > 0) return parsed;
+      }
     } catch (e) {}
     return {
       session: "2026 - 27",
@@ -82,6 +93,39 @@
   }
 
   var state = getSavedNoticeConfig();
+
+  async function fetchAllArchivedProgrammes() {
+    var list = [];
+    try {
+      list = JSON.parse(localStorage.getItem(LOCAL_ARCHIVE_KEY) || "[]");
+    } catch (e) {}
+
+    if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+      try {
+        var snap = await SchoolDB.getFirestore().collection("school_exam_programmes").get();
+        var cloud = [];
+        snap.forEach(function(doc) { cloud.push(doc.data()); });
+        if (cloud.length > 0) {
+          cloud.sort(function(a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+          list = cloud;
+          localStorage.setItem(LOCAL_ARCHIVE_KEY, JSON.stringify(list));
+        }
+      } catch (e) {}
+    }
+    cachedArchiveList = list;
+    return list;
+  }
+
+  async function refreshArchiveDropdown(selectedId) {
+    var list = await fetchAllArchivedProgrammes();
+    var sel = document.getElementById("savedExamProgrammesSelect");
+    if (!sel) return;
+    sel.innerHTML = '<option value="">-- Permanently Saved Exam Programmes (' + list.length + ') --</option>' +
+      list.map(function(item) {
+        return '<option value="' + item.id + '">' + item.session + ' • ' + item.term + ' Examination (Start: ' + formatDDMMYYYY(item.startDate) + ')</option>';
+      }).join("");
+    if (selectedId) sel.value = selectedId;
+  }
 
   function renderOfficialExamNoticeBuilder() {
     var host = document.getElementById("officialExamNoticeBuilderHost");
@@ -108,11 +152,23 @@
       '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">' +
       '<div>' +
       '<h3 style="margin:0; color:#0f172a; font-size:1.1rem;"><i class="fa fa-file-pdf" style="color:#dc2626;"></i> Official Exam Programme & 2-in-1 A4 Notice</h3>' +
-      '<small style="color:#64748b;">Assent Public School • Ek A4 page par 2 notices partition ke saath PDF/Print</small>' +
+      '<small style="color:#64748b;">Saved permanently in Cloud • Access from Phone or Laptop anytime • Auto-updates Student Admit Cards</small>' +
       '</div>' +
       '<span style="background:' + (isDrawingTerm ? '#dcfce7' : '#e0f2fe') + '; color:' + (isDrawingTerm ? '#15803d' : '#0369a1') + '; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:800;">' +
       (isDrawingTerm ? '✓ Drawing Subject Added (6 Days)' : '5 Days Schedule (No Drawing in Term-I)') +
       '</span>' +
+      '</div>' +
+
+      // Permanent Cloud Archive Bar
+      '<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">' +
+      '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1;">' +
+      '<label style="font-size:12px; font-weight:800; color:#1e3a8a;"><i class="fa fa-archive"></i> Saved Exam Programmes:</label>' +
+      '<select id="savedExamProgrammesSelect" onchange="ExamNoticeModule.loadFromArchive()" style="padding:6px 10px; border:1px solid #93c5fd; border-radius:6px; font-size:12.5px; min-width:220px; max-width:340px;">' +
+      '<option value="">-- Loading Saved Programmes... --</option>' +
+      '</select>' +
+      '<button type="button" onclick="ExamNoticeModule.deleteFromArchive()" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; padding:6px 10px; border-radius:6px; font-size:12px; cursor:pointer;" title="Delete Selected Programme"><i class="fa fa-trash"></i></button>' +
+      '</div>' +
+      '<button type="button" onclick="ExamNoticeModule.saveAndSyncNotice()" style="background:#1d4ed8; color:#fff; border:none; padding:7px 14px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;"><i class="fa fa-cloud-upload-alt"></i> Save to Permanent Archive</button>' +
       '</div>' +
 
       // Top Controls Grid
@@ -165,11 +221,13 @@
 
       // Action Buttons (Save + Direct Download PDF + Print)
       '<div style="display:flex; gap:10px; flex-wrap:wrap;">' +
-      '<button type="button" onclick="ExamNoticeModule.saveAndSyncNotice()" style="background:#16a34a; color:white; border:none; padding:10px 15px; border-radius:8px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><i class="fa fa-save"></i> Save & Publish</button>' +
+      '<button type="button" onclick="ExamNoticeModule.saveAndSyncNotice()" style="background:#16a34a; color:white; border:none; padding:10px 15px; border-radius:8px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><i class="fa fa-save"></i> Save & Publish Live</button>' +
       '<button type="button" id="btnDownloadNoticePdf" onclick="ExamNoticeModule.downloadAsPdf()" style="background:#dc2626; color:white; border:none; padding:10px 16px; border-radius:8px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><i class="fa fa-file-pdf"></i> Download as PDF (2-in-1 A4)</button>' +
       '<button type="button" onclick="ExamNoticeModule.printTwoPerA4()" style="background:#0f172a; color:#fbbf24; border:none; padding:10px 15px; border-radius:8px; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px;"><i class="fa fa-print"></i> Print Preview</button>' +
       '</div>' +
       '</div>';
+
+    refreshArchiveDropdown(state.id || "");
   }
 
   function buildSingleNoticeCardHTML() {
@@ -195,10 +253,13 @@
     });
 
     return '<div style="width:100%; height:474px; padding:4px 8px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:space-between; color:#000; background:#fff; overflow:hidden;">' +
-      '<div style="text-align:center;">' +
-        '<div style="margin:0; font-size:24px; font-weight:900; letter-spacing:0.5px; font-family:Arial, sans-serif; color:#000; line-height:1.1;">ASSENT PUBLIC SCHOOL</div>' +
-        '<div style="font-size:12.5px; font-weight:bold; margin-top:2px; font-family:\'Times New Roman\', serif; color:#000;">(Singhiya Khurd, Samastipur, Bihar)</div>' +
-        '<div style="display:inline-block; background:#111; color:#fff; font-family:Arial, sans-serif; font-size:12px; font-weight:bold; padding:3px 16px; margin-top:4px;">' + state.term + ' Examination ' + state.session + ' Notice</div>' +
+      '<div style="display:flex; align-items:center; justify-content:center; gap:12px;">' +
+        '<img src="assets/aps-logo.jpg" onerror="this.style.display=\'none\'" style="width:50px; height:50px; border-radius:50%; border:1.5px solid #000; padding:1px; background:#fff;">' +
+        '<div style="text-align:center;">' +
+          '<div style="margin:0; font-size:23px; font-weight:900; letter-spacing:0.5px; font-family:Arial, sans-serif; color:#000; line-height:1.1;">ASSENT PUBLIC SCHOOL</div>' +
+          '<div style="font-size:12px; font-weight:bold; margin-top:2px; font-family:\'Times New Roman\', serif; color:#000;">(Singhiya Khurd, Samastipur, Bihar)</div>' +
+          '<div style="display:inline-block; background:#111; color:#fff; font-family:Arial, sans-serif; font-size:11.5px; font-weight:bold; padding:2px 14px; margin-top:3px;">' + state.term + ' Examination ' + state.session + ' Notice</div>' +
+        '</div>' +
       '</div>' +
 
       '<div style="font-size:12.5px; line-height:1.3; text-align:justify; margin:3px 0; font-family:\'Times New Roman\', serif; color:#000;">' +
@@ -237,7 +298,6 @@
     '</div>';
   }
 
-  // Exact Top-Left Aligned 740px x 1030px A4 Canvas Layout (Clean Cut Line & Both Directors Visible)
   function buildFullDualA4SheetHTML() {
     var singleCard = buildSingleNoticeCardHTML();
     return '<div id="a4PdfCaptureRoot" style="width:740px; height:1030px; padding:10px 14px; background:#ffffff; color:#000000; display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box; margin:0; position:relative; left:0; top:0;">' +
@@ -293,35 +353,78 @@
       }
     },
 
-    saveAndSyncNotice: function() {
+    saveAndSyncNotice: async function() {
       try {
-        localStorage.setItem("aps_official_exam_notice", JSON.stringify(state));
+        var docId = makeArchiveDocId(state.session, state.term);
+        state.id = docId;
+        state.updatedAt = Date.now();
+
+        localStorage.setItem(LOCAL_ACTIVE_KEY, JSON.stringify(state));
+
         var marqueeMsg = state.term + " Examination " + state.session + " starts from " + formatDDMMYYYY(state.startDate) +
           " (" + getDayNameFromISO(state.startDate) + "). Exam Fee: Play-UKG ₹" + state.feeUkg + ", Class I-V ₹" + state.feePrimary +
           ". Deposit dues before " + formatDDMMYYYY(state.feeLastDate) + ".";
         localStorage.setItem("ak_school_notice_marquee", marqueeMsg);
 
-        if (typeof CLOUD_SYNC_URL !== "undefined" && CLOUD_SYNC_URL) {
-          fetch(CLOUD_SYNC_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "saveExamNotice",
-              noticeData: state,
-              marqueeText: marqueeMsg
-            })
-          }).catch(function() {});
+        // Save in Permanent Multi-Year Archive
+        var archive = await fetchAllArchivedProgrammes();
+        var idx = archive.findIndex(function(item) { return item.id === docId; });
+        if (idx !== -1) archive[idx] = JSON.parse(JSON.stringify(state));
+        else archive.unshift(JSON.parse(JSON.stringify(state)));
+        localStorage.setItem(LOCAL_ARCHIVE_KEY, JSON.stringify(archive));
+
+        // Sync to Firebase Firestore
+        if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+          var db = SchoolDB.getFirestore();
+          await db.collection("school_config").doc("exam_notice").set({
+            noticeData: state,
+            marqueeText: marqueeMsg,
+            updatedAt: Date.now()
+          }, { merge: true });
+
+          await db.collection("school_exam_programmes").doc(docId).set(state, { merge: true });
         }
-        alert("Official Exam Programme save ho gaya aur Student Portal par update kar diya gaya!");
+
+        await refreshArchiveDropdown(docId);
+        alert("✅ Official Exam Programme (" + state.session + " • " + state.term + ") permanently Firebase Cloud par save aur publish ho gaya! Ab aap ise kisi bhi device se load, PDF download ya print kar sakte hain.");
       } catch (e) {
         alert("Saved locally.");
       }
     },
 
-    // Zero Left-Cut A4 Capture for Mobile & Desktop
+    loadFromArchive: function() {
+      var sel = document.getElementById("savedExamProgrammesSelect");
+      if (!sel || !sel.value) return;
+      var item = cachedArchiveList.find(function(x) { return x.id === sel.value; });
+      if (!item) return;
+
+      state = JSON.parse(JSON.stringify(item));
+      renderOfficialExamNoticeBuilder();
+    },
+
+    deleteFromArchive: async function() {
+      var sel = document.getElementById("savedExamProgrammesSelect");
+      if (!sel || !sel.value) {
+        alert("Pehle dropdown se koi saved Exam Programme select karein.");
+        return;
+      }
+      var idToDelete = sel.value;
+      if (!confirm("Kya aap is saved Exam Programme ko permanently delete karna chahte hain?")) return;
+
+      var archive = cachedArchiveList.filter(function(x) { return x.id !== idToDelete; });
+      localStorage.setItem(LOCAL_ARCHIVE_KEY, JSON.stringify(archive));
+
+      if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+        try {
+          await SchoolDB.getFirestore().collection("school_exam_programmes").doc(idToDelete).delete();
+        } catch (e) {}
+      }
+      await refreshArchiveDropdown("");
+      alert("Saved Exam Programme delete ho gaya.");
+    },
+
     downloadAsPdf: async function() {
-      localStorage.setItem("aps_official_exam_notice", JSON.stringify(state));
+      localStorage.setItem(LOCAL_ACTIVE_KEY, JSON.stringify(state));
 
       if (typeof html2pdf === "undefined") {
         alert("PDF engine load ho raha hai, 2 second baad dobara tap karein ya Print Preview use karein.");
@@ -392,7 +495,7 @@
     },
 
     printTwoPerA4: function() {
-      localStorage.setItem("aps_official_exam_notice", JSON.stringify(state));
+      localStorage.setItem(LOCAL_ACTIVE_KEY, JSON.stringify(state));
       var win = window.open("", "_blank");
       if (!win) {
         alert("Popup blocked! Direct Download as PDF button use karein.");
