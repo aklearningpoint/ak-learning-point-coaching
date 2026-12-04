@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Assent Public School - Dashboard</title>
+  <link rel="icon" type="image/jpeg" href="assets/aps-logo.jpg">
   <link rel="stylesheet" href="css/school-theme.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
@@ -15,7 +16,7 @@
     <span class="managed-tag">Website is managed by AK Learning Point</span>
   </header>
 
-  <!-- PPT Card Shining Header -->
+  <!-- PPT Card Shining Header with Official A.P.S. Logo -->
   <div class="school-hero-card">
     <div class="school-hero-content">
       <div class="school-title-group">
@@ -27,7 +28,7 @@
         </div>
       </div>
       <div class="school-logo-frame">
-        <img id="schoolLogo" src="../logo.png" alt="School Logo" class="brand-logo-shine">
+        <img id="schoolLogo" src="assets/aps-logo.jpg" onerror="this.src='../logo.png'" alt="Assent Public School Logo" class="brand-logo-shine" style="border-radius:50%; background:#ffffff; padding:3px; border:2px solid #d97706;">
       </div>
     </div>
   </div>
@@ -41,7 +42,7 @@
       <p id="liveNoticeText">Welcome to Assent Public School Session 2026-2027. Admissions are open!</p>
     </div>
     <div class="ads-slider-frame" id="adsSlider">
-      <img id="adsSlideImage" src="assets/banner1.jpg" alt="Notice Banner" class="ads-slide-img">
+      <img id="adsSlideImage" src="assets/banner1.jpg" onerror="this.style.display='none'" alt="Notice Banner" class="ads-slide-img">
     </div>
   </section>
 
@@ -75,7 +76,7 @@
     <div class="video-grid" id="videoFeedContainer"></div>
   </section>
 
-  <!-- Our Respected Teachers Directory (5-Tap Secret Private Chat Enabled on Cards) -->
+  <!-- Our Respected Teachers Directory -->
   <section id="teachersSec" class="content-shelf">
     <h2 class="section-heading"><i class="fa fa-chalkboard-teacher"></i> Our Respected Teachers</h2>
     <div class="teacher-grid" id="teacherCardsContainer"></div>
@@ -83,14 +84,14 @@
 
   <!-- Firebase SDKs (Compat) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <script src="js/school-db.js?v=5"></script>
-  <script src="js/dashboard-app.js?v=5"></script>
-  <script src="js/secret-teacher-chat.js?v=5"></script>
+  <script src="js/school-db.js?v=9"></script>
+  <script src="js/dashboard-app.js?v=9"></script>
+  <script src="js/secret-teacher-chat.js?v=9"></script>
 
   <script>
-    // Ensure dynamically rendered teacher cards carry data-teacher-name for 5-tap secret chat
     window.addEventListener("DOMContentLoaded", function() {
       var grid = document.getElementById("teacherCardsContainer");
       if (!grid) return;
