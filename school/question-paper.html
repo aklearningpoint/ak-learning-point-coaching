@@ -10,41 +10,42 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
   <style>
+    * { box-sizing: border-box; }
     .qp-builder-wrap {
       max-width: 1020px;
-      margin: 16px auto;
-      padding: 0 12px;
+      margin: 14px auto;
+      padding: 0 10px;
       font-family: 'Segoe UI', Arial, sans-serif;
     }
     .qp-card {
       background: #ffffff;
       border-radius: 12px;
-      padding: 18px;
+      padding: 16px;
       border: 1px solid #cbd5e1;
       box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .qp-grid-meta {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
       gap: 10px;
       margin-bottom: 12px;
     }
     .qp-textarea {
       width: 100%;
-      min-height: 220px;
+      min-height: 210px;
       padding: 12px;
       border: 1.5px solid #94a3b8;
       border-radius: 8px;
       font-family: Consolas, monospace;
       font-size: 13px;
       line-height: 1.45;
-      box-sizing: border-box;
     }
     .preset-bar {
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
       margin-bottom: 10px;
     }
     .btn-preset {
@@ -62,30 +63,24 @@
       border-color: #2563eb;
       color: #1e3a8a;
     }
-    .saved-papers-bar {
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 8px;
-      padding: 10px 12px;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
+
+    /* RESPONSIVE WRAPPER SO MOBILE PREVIEW NEVER OVERFLOWS OR CLIPS */
+    .paper-scroll-viewport {
+      width: 100%;
+      overflow-x: auto;
+      padding-bottom: 12px;
     }
 
-    /* OFFICIAL ASSENT PUBLIC SCHOOL PAPER SHEET (FULL A4 COVERAGE) */
+    /* OFFICIAL ASSENT PUBLIC SCHOOL PAPER SHEET */
     .eco-paper-sheet {
-      width: 100%;
-      max-width: 790px;
-      min-height: 1060px;
+      width: 780px;
+      min-width: 780px;
+      min-height: 1050px;
       margin: 0 auto 14px auto;
       background: #ffffff;
       color: #000000;
       border: 2.5px solid #000;
       padding: 14px 18px;
-      box-sizing: border-box;
       font-family: 'Times New Roman', serif;
       font-size: 13px;
       line-height: 1.35;
@@ -145,14 +140,13 @@
       padding-bottom: 5px;
       display: flex;
       justify-content: space-between;
-      flex-wrap: wrap;
       gap: 8px;
     }
 
-    /* RELIABLE 2-COLUMN GRID */
+    /* BALANCED 2-COLUMN GRID */
     .eco-two-col-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
       gap: 10px 18px;
       align-items: start;
       flex: 1;
@@ -161,6 +155,7 @@
       display: flex;
       flex-direction: column;
       gap: 9px;
+      min-width: 0;
     }
     .eco-col-pane:first-child {
       border-right: 1px solid #94a3b8;
@@ -220,24 +215,35 @@
       gap: 3px 8px;
       padding-left: 6px;
     }
-    .eco-match-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-      margin-top: 3px;
+
+    /* BORDERLESS CLEAN MATCH THE FOLLOWING (NO LINES SO KIDS CAN DRAW MATCHING LINES NEATLY) */
+    .eco-match-clean-wrap {
+      padding: 3px 6px;
     }
-    .eco-match-table th {
-      background: #f8fafc;
-      border: 1px solid #000;
-      padding: 3px 8px;
+    .eco-match-clean-head {
+      display: flex;
+      justify-content: space-between;
       font-family: Arial, sans-serif;
-      font-size: 11px;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-decoration: underline;
+      margin-bottom: 4px;
+      padding-right: 14px;
+    }
+    .eco-match-clean-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 3px 0;
+      font-size: 13px;
+    }
+    .eco-match-col-a {
+      width: 45%;
       text-align: left;
     }
-    .eco-match-table td {
-      border: 1px solid #000;
-      padding: 3px 8px;
-      width: 50%;
+    .eco-match-col-b {
+      width: 45%;
+      text-align: left;
     }
 
     /* LARGE HOLLOW OUTLINE LETTERS / VARNMALA / NUMBERS FOR COLORING */
@@ -285,7 +291,7 @@
       filter: grayscale(100%) contrast(135%);
     }
     .scissor-cut-line {
-      max-width: 790px;
+      width: 780px;
       margin: 10px auto;
       border-top: 1.5px dashed #000;
       text-align: center;
@@ -302,6 +308,7 @@
         top: 0;
         width: 100%;
       }
+      .paper-scroll-viewport { overflow: visible !important; }
       .no-print { display: none !important; }
     }
   </style>
@@ -312,34 +319,29 @@
     <div class="qp-card no-print">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <div>
-          <h2 style="margin:0; color:#0f172a;"><i class="fa fa-file-signature" style="color:#1e3a8a;"></i> Smart Question Paper & Cloud Bank</h2>
-          <small style="color:#475569;">Save any Class/Subject paper to Cloud • Reload & Edit anytime • Auto-Sum Marks</small>
+          <h2 style="margin:0; color:#0f172a;"><i class="fa fa-file-signature" style="color:#1e3a8a;"></i> Smart Question Paper & Drawing Builder</h2>
+          <small style="color:#475569;">Save papers by Session, Term & Class • Clean borderless Match the Following • Optional Marking</small>
         </div>
         <a href="teacher-panel.html" class="btn-sm-socket" style="text-decoration:none; padding:6px 12px;"><i class="fa fa-arrow-left"></i> Back to Panel</a>
       </div>
 
-      <!-- SAVED QUESTION PAPERS BANK BAR -->
-      <div class="saved-papers-bar">
-        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1;">
-          <label style="font-size:12px; font-weight:800; color:#1e3a8a;"><i class="fa fa-folder-open"></i> Saved Papers:</label>
-          <select id="savedPapersSelect" class="input-ctrl" style="min-width:220px; max-width:340px; font-size:12.5px;" onchange="loadSelectedSavedPaper()">
-            <option value="">-- Select Saved Question Paper --</option>
-          </select>
-          <button type="button" onclick="deleteSelectedSavedPaper()" style="background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; padding:6px 10px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;" title="Delete Selected Paper"><i class="fa fa-trash"></i></button>
-        </div>
-        <button type="button" onclick="saveCurrentQuestionPaper()" style="background:#1d4ed8; color:#ffffff; border:none; padding:8px 16px; border-radius:8px; font-size:12.5px; font-weight:800; cursor:pointer;">
-          <i class="fa fa-cloud-upload-alt"></i> Save Paper to Cloud
-        </button>
-      </div>
-
-      <!-- Header Settings -->
+      <!-- Header Settings (With Academic Session Year) -->
       <div class="qp-grid-meta">
         <div>
-          <label style="font-size:12px; font-weight:700;">Examination:</label>
+          <label style="font-size:12px; font-weight:700;">Session Year:</label>
+          <select id="qpSession" class="input-ctrl" onchange="renderEcoPaper()">
+            <option value="2026-27" selected>2026-27 (Active)</option>
+            <option value="2025-26">2025-26</option>
+            <option value="2027-28">2027-28</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:12px; font-weight:700;">Exam Term:</label>
           <select id="qpTerm" class="input-ctrl" onchange="renderEcoPaper()">
-            <option value="Term-I Examination 2026-27">Term-I Examination 2026-27</option>
-            <option value="Term-II Examination 2026-27" selected>Term-II Examination 2026-27</option>
-            <option value="Annual Examination 2026-27">Annual Examination 2026-27</option>
+            <option value="Term-I">Term-I</option>
+            <option value="Term-II" selected>Term-II</option>
+            <option value="Annual">Annual</option>
+            <option value="Unit Test">Unit Test</option>
           </select>
         </div>
         <div>
@@ -360,7 +362,7 @@
           <input type="text" id="qpSubject" class="input-ctrl" value="English" oninput="renderEcoPaper()">
         </div>
         <div>
-          <label style="font-size:12px; font-weight:700;">Full Marks <span id="autoSumTag" style="color:#16a34a;"></span>:</label>
+          <label style="font-size:12px; font-weight:700;">Full Marks:</label>
           <input type="number" id="qpMarks" class="input-ctrl" value="100" oninput="renderEcoPaper(true)">
         </div>
         <div>
@@ -368,27 +370,32 @@
           <input type="text" id="qpTime" class="input-ctrl" value="2 Hours" oninput="renderEcoPaper()">
         </div>
         <div>
-          <label style="font-size:12px; font-weight:700;">Paper Layout:</label>
+          <label style="font-size:12px; font-weight:700;">Layout:</label>
           <select id="qpLayoutMode" class="input-ctrl" onchange="renderEcoPaper()">
-            <option value="2col" selected>2-Column Full A4 (Classes 1–5)</option>
-            <option value="1col">Single Column (Pre-Primary / Drawing)</option>
-            <option value="2up">2-in-1 Half-A4 Sheet (Save 50% Paper)</option>
+            <option value="2col" selected>2-Column Full A4</option>
+            <option value="1col">Single Column</option>
+            <option value="2up">2-in-1 Half-A4</option>
           </select>
         </div>
       </div>
 
-      <!-- 1-Click Quick Templates + Auto-Distribute Marks Button -->
+      <!-- Quick Presets & Optional Marking Controls -->
       <div class="preset-bar">
         <button type="button" class="btn-preset" onclick="loadSampleClass2English()"><i class="fa fa-book"></i> Class 1/2 Sample</button>
-        <button type="button" class="btn-preset" onclick="loadPrePrimaryColorSample()"><i class="fa fa-paint-brush"></i> Play–UKG Outline Letters & Varnmala</button>
+        <button type="button" class="btn-preset" onclick="loadPrePrimaryColorSample()"><i class="fa fa-paint-brush"></i> Play–UKG Outline Letters</button>
         <button type="button" class="btn-preset" onclick="loadDrawingPaperSample()"><i class="fa fa-palette"></i> Drawing Paper Mode</button>
+
+        <label style="display:inline-flex; align-items:center; gap:5px; background:#f8fafc; border:1px solid #cbd5e1; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer;">
+          <input type="checkbox" id="toggleShowMarks" checked onchange="renderEcoPaper(true)"> Show Section Marks
+        </label>
         <button type="button" class="btn-preset" style="background:#dcfce7; border-color:#16a34a; color:#15803d;" onclick="autoDistributeMarks()"><i class="fa fa-calculator"></i> Auto-Distribute Marks</button>
+        <button type="button" class="btn-preset" style="background:#fee2e2; border-color:#fecaca; color:#b91c1c;" onclick="clearAllSectionMarks()"><i class="fa fa-eraser"></i> Clear Marks</button>
       </div>
 
       <!-- Drawing Image Upload & Built-in Shapes Strip -->
       <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:10px 12px; margin-bottom:10px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <label style="font-size:12px; font-weight:700; color:#0f172a;"><i class="fa fa-image" style="color:#d97706;"></i> Coloring Image (For Drawing / Kids):</label>
+          <label style="font-size:12px; font-weight:700; color:#0f172a;"><i class="fa fa-image" style="color:#d97706;"></i> Coloring Image (For Drawing):</label>
           <input type="file" id="qpDrawingFile" accept="image/*" onchange="handleDrawingImageUpload(this)" style="font-size:12px;">
           <button type="button" onclick="clearDrawingImage()" style="background:#fee2e2; color:#b91c1c; border:none; padding:4px 8px; border-radius:4px; font-size:11px; font-weight:700; cursor:pointer;">Clear Image</button>
         </div>
@@ -405,26 +412,27 @@
       <textarea id="qpRawInput" class="qp-textarea" oninput="renderEcoPaper()" placeholder="Paste your questions here..."></textarea>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
-        <button type="button" onclick="saveCurrentQuestionPaper()" style="background:#1d4ed8; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-save"></i> Save Paper</button>
+        <button type="button" onclick="saveCurrentQuestionPaper()" style="background:#1d4ed8; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-folder-plus"></i> Save Paper to Folder</button>
         <button type="button" onclick="downloadEcoPaperPDF()" style="background:#16a34a; color:#fff; border:none; padding:10px 18px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-file-pdf"></i> Download PDF</button>
         <button type="button" onclick="window.print()" style="background:#0f172a; color:#fbbf24; border:none; padding:10px 18px; border-radius:8px; font-weight:700; cursor:pointer;"><i class="fa fa-print"></i> Print Question Paper</button>
       </div>
     </div>
 
-    <!-- Live Paper Preview -->
-    <div id="ecoPaperPreviewArea"></div>
+    <!-- Live Paper Preview (Scroll-Safe Viewport for Mobile) -->
+    <div class="paper-scroll-viewport">
+      <div id="ecoPaperPreviewArea"></div>
+    </div>
   </div>
 
-  <!-- Firebase SDKs & SchoolDB for Saving Question Papers -->
+  <!-- Firebase SDKs & SchoolDB -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/school-db.js?v=10"></script>
+  <script src="js/school-db.js?v=11"></script>
 
   <script>
     var uploadedDrawingDataUrl = "";
     var activeBuiltInSvg = "";
     var activeBuiltInKey = "";
-    var savedPapersCache = [];
 
     var BUILTIN_SHAPES = {
       mango: '<svg width="230" height="210" viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg"><path d="M110,35 C155,35 180,85 160,135 C145,172 95,185 72,162 C55,145 78,125 75,95 C72,62 82,35 110,35 Z" fill="none" stroke="#000" stroke-width="3.5"/><path d="M110,35 C112,20 125,12 135,14" fill="none" stroke="#000" stroke-width="3.5"/><path d="M112,26 C135,18 155,28 148,42 C135,45 120,38 112,26 Z" fill="none" stroke="#000" stroke-width="3"/></svg>',
@@ -434,7 +442,7 @@
     };
 
     var SAMPLE_CLASS2_ENGLISH = [
-      "1) Answer the following questions:- [5x3=15]",
+      "1) Answer the following questions:-",
       "(i) Like which animal does the child jump?",
       "Ans: ________________________________________",
       "(ii) What must be there inside the child?",
@@ -446,13 +454,13 @@
       "(v) How many colours does a rainbow have?",
       "Ans: ________________________________________",
       "",
-      "2) Write 'T' for true and 'F' for false:- [4x2=8]",
+      "2) Write 'T' for true and 'F' for false:-",
       "(i) Chintu was the king of the forest.",
       "(ii) The elephant was big and strong.",
       "(iii) Goldy eagle could fly high in the sky.",
       "(iv) The fox became the minister of the king.",
       "",
-      "3) Tick the correct:- [5x2=10]",
+      "3) Tick the correct:-",
       "(i) Who was the king of the forest?",
       "(a) Simba [ ]  (b) Chintu [ ]  (c) Foxy [ ]",
       "(ii) Who is big and strong?",
@@ -464,56 +472,58 @@
       "(v) The child leaps like a:-",
       "(a) seal [ ]  (b) frog [ ]  (c) flea [ ]",
       "",
-      "4) Match the following:- [5x2=10]",
+      "4) Match the following:-",
       "1. Seal | (a) Flop",
       "2. Worm | (b) Swing",
       "3. Rabbit | (c) Leap",
       "4. Monkey | (d) Hop",
       "5. Frog | (e) Wiggle",
       "",
-      "5) Write the rhyming words of the following:- [6x1=6]",
+      "5) Write the rhyming words of the following:-",
       "(a) red ________   (b) green ________",
       "(c) sky ________   (d) orange ________",
       "(e) blue ________  (f) sight ________",
       "",
-      "6) Write four lines of the poem 'I Have Fun'. [10]",
+      "6) Write four lines of the poem 'I Have Fun'.",
       "",
-      "7) Write five lines about 'The Cow'. [11]"
+      "7) Write five lines about 'The Cow'."
     ].join("\n");
 
     var SAMPLE_PREPRIMARY_COLOR = [
-      "1) Colour the given Capital Letters neatly:- [20]",
+      "1) Colour the given Capital Letters neatly:-",
       "COLOR: A   B   C   D",
       "",
-      "2) Colour the Numbers & Hindi Varnmala:- [20]",
+      "2) Colour the Numbers & Hindi Varnmala:-",
       "COLOR: 1   2   3   4",
       "COLOR: अ   आ   इ   ई",
       "",
-      "3) Match the same letters:- [10]",
+      "3) Match the same letters:-",
       "A | C",
       "B | A",
       "C | B"
     ].join("\n");
 
     var SAMPLE_DRAWING_PAPER = [
-      "1) Draw and colour the given picture neatly with crayons:- [30]",
-      "2) Draw any two fruits (Apple, Banana) in the space below and colour them:- [20]"
+      "1) Draw and colour the given picture neatly with crayons:-",
+      "2) Draw any two fruits (Apple, Banana) in the space below and colour them:-"
     ].join("\n");
 
     // ---------------------------------------------------------
-    // SAVE, LOAD & DELETE QUESTION PAPERS (CLOUD + LOCAL)
+    // SAVE TO ORGANISED SESSION -> TERM -> CLASS FOLDER
     // ---------------------------------------------------------
-    function makePaperDocId(term, cls, subj) {
-      return (term + "_" + cls + "_" + subj).toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    function makePaperDocId(session, term, cls, subj) {
+      return (session + "_" + term + "_" + cls + "_" + subj).toLowerCase().replace(/[^a-z0-9]+/g, "_");
     }
 
     async function saveCurrentQuestionPaper() {
+      var session = document.getElementById("qpSession").value;
       var term = document.getElementById("qpTerm").value;
       var cls = document.getElementById("qpClass").value;
       var subj = document.getElementById("qpSubject").value.trim() || "General";
       var marks = document.getElementById("qpMarks").value;
       var time = document.getElementById("qpTime").value;
       var layout = document.getElementById("qpLayoutMode").value;
+      var showMarks = document.getElementById("toggleShowMarks").checked;
       var rawText = document.getElementById("qpRawInput").value;
 
       if (!rawText.trim()) {
@@ -521,22 +531,24 @@
         return;
       }
 
-      var docId = makePaperDocId(term, cls, subj);
+      var docId = makePaperDocId(session, term, cls, subj);
       var paperObj = {
         id: docId,
+        session: session,
         term: term,
         className: cls,
         subject: subj,
         marks: marks,
         time: time,
         layout: layout,
+        showMarks: showMarks,
+        archived: false,
         rawText: rawText,
         builtInShapeKey: activeBuiltInKey || "",
         drawingImage: (uploadedDrawingDataUrl && uploadedDrawingDataUrl.length < 350000) ? uploadedDrawingDataUrl : "",
         updatedAt: Date.now()
       };
 
-      // Save locally first
       var localList = [];
       try {
         localList = JSON.parse(localStorage.getItem("aps_saved_question_papers") || "[]");
@@ -548,64 +560,44 @@
         localStorage.setItem("aps_saved_question_papers", JSON.stringify(localList));
       } catch (e) {}
 
-      // Save to Firebase Firestore
       if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
         try {
           await SchoolDB.getFirestore().collection("school_question_papers").doc(docId).set(paperObj, { merge: true });
-        } catch (err) {
-          console.warn("Firestore paper save issue:", err);
-        }
+        } catch (err) {}
       }
 
-      await refreshSavedPapersDropdown(docId);
-      alert("✅ '" + cls + " - " + subj + "' Question Paper save ho gaya! Ab aap ise kabhi bhi reload karke edit ya print kar sakte hain.");
+      alert("✅ Saved to Folder: Session " + session + " → " + term + " → " + cls + " (" + subj + ")!\nAap Teacher Panel ke 'Question Papers' tab me saare folders dekh sakte hain.");
     }
 
-    async function refreshSavedPapersDropdown(selectIdToKeep) {
+    // Check if opened with ?editPaperId=... from Teacher Panel Folder
+    async function loadPaperFromUrlParam() {
+      var params = new URLSearchParams(window.location.search);
+      var editId = params.get("editPaperId");
+      if (!editId) return false;
+
       var list = [];
       try {
         list = JSON.parse(localStorage.getItem("aps_saved_question_papers") || "[]");
       } catch (e) {}
+      var paper = list.find(function(p) { return p.id === editId; });
 
-      if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
+      if (!paper && window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
         try {
-          var snap = await SchoolDB.getFirestore().collection("school_question_papers").get();
-          var cloudList = [];
-          snap.forEach(function(doc) { cloudList.push(doc.data()); });
-          if (cloudList.length > 0) {
-            cloudList.sort(function(a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
-            list = cloudList;
-            localStorage.setItem("aps_saved_question_papers", JSON.stringify(list));
-          }
+          var doc = await SchoolDB.getFirestore().collection("school_question_papers").doc(editId).get();
+          if (doc.exists) paper = doc.data();
         } catch (e) {}
       }
 
-      savedPapersCache = list;
-      var sel = document.getElementById("savedPapersSelect");
-      if (!sel) return;
+      if (!paper) return false;
 
-      sel.innerHTML = '<option value="">-- Select Saved Paper (' + list.length + ' Saved) --</option>' +
-        list.map(function(p) {
-          return '<option value="' + p.id + '">' + p.className + ' • ' + p.subject + ' (' + p.term + ')</option>';
-        }).join("");
-
-      if (selectIdToKeep) {
-        sel.value = selectIdToKeep;
-      }
-    }
-
-    function loadSelectedSavedPaper() {
-      var sel = document.getElementById("savedPapersSelect");
-      if (!sel || !sel.value) return;
-      var paper = savedPapersCache.find(function(p) { return p.id === sel.value; });
-      if (!paper) return;
-
-      document.getElementById("qpTerm").value = paper.term || "Term-II Examination 2026-27";
+      document.getElementById("qpSession").value = paper.session || "2026-27";
+      document.getElementById("qpTerm").value = paper.term || "Term-II";
       document.getElementById("qpClass").value = paper.className || "Class 2";
       document.getElementById("qpSubject").value = paper.subject || "";
       document.getElementById("qpMarks").value = paper.marks || "100";
       document.getElementById("qpTime").value = paper.time || "2 Hours";
       document.getElementById("qpLayoutMode").value = paper.layout || "2col";
+      document.getElementById("toggleShowMarks").checked = (paper.showMarks !== false);
       document.getElementById("qpRawInput").value = paper.rawText || "";
 
       uploadedDrawingDataUrl = paper.drawingImage || "";
@@ -613,28 +605,7 @@
       activeBuiltInSvg = activeBuiltInKey ? (BUILTIN_SHAPES[activeBuiltInKey] || "") : "";
 
       renderEcoPaper(true);
-    }
-
-    async function deleteSelectedSavedPaper() {
-      var sel = document.getElementById("savedPapersSelect");
-      if (!sel || !sel.value) {
-        alert("Pehle dropdown se koi saved paper select karein.");
-        return;
-      }
-      var idToDelete = sel.value;
-      if (!confirm("Kya aap is saved question paper ko delete karna chahte hain?")) return;
-
-      savedPapersCache = savedPapersCache.filter(function(p) { return p.id !== idToDelete; });
-      localStorage.setItem("aps_saved_question_papers", JSON.stringify(savedPapersCache));
-
-      if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
-        try {
-          await SchoolDB.getFirestore().collection("school_question_papers").doc(idToDelete).delete();
-        } catch (e) {}
-      }
-
-      await refreshSavedPapersDropdown("");
-      alert("Saved paper delete ho gaya.");
+      return true;
     }
 
     // ---------------------------------------------------------
@@ -646,10 +617,10 @@
       activeBuiltInKey = "";
       document.getElementById("qpClass").value = "Class 1";
       document.getElementById("qpSubject").value = "English";
-      document.getElementById("qpMarks").value = "70";
+      document.getElementById("qpMarks").value = "100";
       document.getElementById("qpLayoutMode").value = "2col";
       document.getElementById("qpRawInput").value = SAMPLE_CLASS2_ENGLISH;
-      renderEcoPaper();
+      renderEcoPaper(true);
     }
 
     function loadPrePrimaryColorSample() {
@@ -661,7 +632,7 @@
       document.getElementById("qpMarks").value = "50";
       document.getElementById("qpLayoutMode").value = "1col";
       document.getElementById("qpRawInput").value = SAMPLE_PREPRIMARY_COLOR;
-      renderEcoPaper();
+      renderEcoPaper(true);
     }
 
     function loadDrawingPaperSample() {
@@ -674,7 +645,7 @@
         activeBuiltInKey = "mango";
         activeBuiltInSvg = BUILTIN_SHAPES.mango;
       }
-      renderEcoPaper();
+      renderEcoPaper(true);
     }
 
     function handleDrawingImageUpload(input) {
@@ -684,7 +655,7 @@
           uploadedDrawingDataUrl = e.target.result;
           activeBuiltInSvg = "";
           activeBuiltInKey = "";
-          renderEcoPaper();
+          renderEcoPaper(true);
         };
         reader.readAsDataURL(input.files[0]);
       }
@@ -694,7 +665,7 @@
       uploadedDrawingDataUrl = "";
       activeBuiltInKey = key;
       activeBuiltInSvg = BUILTIN_SHAPES[key] || "";
-      renderEcoPaper();
+      renderEcoPaper(true);
     }
 
     function clearDrawingImage() {
@@ -703,11 +674,11 @@
       activeBuiltInKey = "";
       var f = document.getElementById("qpDrawingFile");
       if (f) f.value = "";
-      renderEcoPaper();
+      renderEcoPaper(true);
     }
 
     // ---------------------------------------------------------
-    // PARSER & RENDERER
+    // PARSER & OPTIONAL MARKING
     // ---------------------------------------------------------
     function isSectionHeading(line, inMatchSection) {
       if (inMatchSection) {
@@ -747,35 +718,59 @@
       return { cleanTitle: cleanTitle, marksLabel: marksLabel, numericMarks: numericMarks };
     }
 
+    // Optional Auto-Distribute Marks based on number of items inside each section
     function autoDistributeMarks() {
       var totalTarget = parseInt(document.getElementById("qpMarks").value, 10) || 100;
       var raw = document.getElementById("qpRawInput").value;
       var lines = raw.split(/\r?\n/);
-      var headingIndices = [];
+      var sectionsMeta = [];
+      var current = null;
       var inMatch = false;
 
       lines.forEach(function(l, idx) {
         var t = l.trim();
         if (!t) return;
         if (isSectionHeading(t, inMatch)) {
-          headingIndices.push(idx);
+          current = { lineIdx: idx, count: 0 };
+          sectionsMeta.push(current);
           inMatch = (t.toLowerCase().indexOf("match") !== -1);
+        } else if (current) {
+          // Count actual questions (skip Ans: and (a)/(b)/(c) option lines)
+          if (!/^ans\s*[:\-]/i.test(t) && !/^\(a\)/i.test(t) && !/^hints?\s*[:\-]/i.test(t)) {
+            current.count += 1;
+          }
         }
       });
 
-      if (headingIndices.length === 0) return;
+      if (sectionsMeta.length === 0) return;
 
-      var base = Math.floor(totalTarget / headingIndices.length);
-      var rem = totalTarget - (base * headingIndices.length);
+      var base = Math.floor(totalTarget / sectionsMeta.length);
+      var rem = totalTarget - (base * sectionsMeta.length);
 
-      headingIndices.forEach(function(lineIdx, i) {
-        var clean = lines[lineIdx].trim().replace(/\[\s*[^\]]+\s*\]\s*$/, "").trim();
-        var secMark = base + (i === headingIndices.length - 1 ? rem : 0);
-        lines[lineIdx] = clean + " [" + secMark + "]";
+      sectionsMeta.forEach(function(sec, i) {
+        var clean = lines[sec.lineIdx].trim().replace(/\[\s*[^\]]+\s*\]\s*$/, "").trim();
+        var secMark = base + (i === sectionsMeta.length - 1 ? rem : 0);
+        if (sec.count > 1 && secMark % sec.count === 0) {
+          var perQ = secMark / sec.count;
+          lines[sec.lineIdx] = clean + " [" + sec.count + "x" + perQ + "=" + secMark + "]";
+        } else {
+          lines[sec.lineIdx] = clean + " [" + secMark + "]";
+        }
       });
 
+      document.getElementById("toggleShowMarks").checked = true;
       document.getElementById("qpRawInput").value = lines.join("\n");
-      renderEcoPaper();
+      renderEcoPaper(true);
+    }
+
+    // Remove all [marks] tags from text cleanly
+    function clearAllSectionMarks() {
+      var raw = document.getElementById("qpRawInput").value;
+      var cleaned = raw.split(/\r?\n/).map(function(l) {
+        return l.replace(/\s*\[\s*[^\]]+\s*\]\s*$/, "");
+      }).join("\n");
+      document.getElementById("qpRawInput").value = cleaned;
+      renderEcoPaper(true);
     }
 
     function splitMatchRow(row, idx) {
@@ -806,6 +801,7 @@
 
     function renderSectionBlock(sec) {
       var titleLower = sec.cleanTitle.toLowerCase();
+      var showMarks = document.getElementById("toggleShowMarks").checked;
       var bodyHtml = "";
 
       var hasColorTokens = sec.items.some(function(it) { return /^COLOR:/i.test(it); });
@@ -816,15 +812,17 @@
           return '<div class="eco-item-line">' + it + '</div>';
         }).join("");
       } else if (titleLower.indexOf("match") !== -1) {
-        bodyHtml = '<table class="eco-match-table">' +
-          '<thead><tr><th>Column A</th><th>Column B</th></tr></thead>' +
-          '<tbody>' +
+        // BORDERLESS CLEAN MATCH THE FOLLOWING (NO TABLE LINES)
+        bodyHtml = '<div class="eco-match-clean-wrap">' +
+          '<div class="eco-match-clean-head"><span>Column A</span><span>Column B</span></div>' +
           sec.items.map(function(row, idx) {
             var pair = splitMatchRow(row, idx);
-            return '<tr><td>' + pair[0] + '</td><td>' + pair[1] + '</td></tr>';
+            return '<div class="eco-match-clean-row">' +
+              '<span class="eco-match-col-a">' + pair[0] + '</span>' +
+              '<span class="eco-match-col-b">' + pair[1] + '</span>' +
+            '</div>';
           }).join("") +
-          '</tbody>' +
-        '</table>';
+        '</div>';
       } else if (sec.items.length === 1 && sec.items[0].indexOf("|") !== -1) {
         var words = sec.items[0].split("|").map(function(w) { return w.trim(); }).filter(Boolean);
         bodyHtml = '<div class="eco-inline-grid">' +
@@ -860,18 +858,20 @@
       return '<div class="eco-section-block">' +
         '<div class="eco-sec-title">' +
           '<span>' + sec.cleanTitle + '</span>' +
-          (sec.marksLabel ? '<span class="sec-marks-badge">' + sec.marksLabel + '</span>' : '') +
+          (showMarks && sec.marksLabel ? '<span class="sec-marks-badge">' + sec.marksLabel + '</span>' : '') +
         '</div>' +
         bodyHtml +
       '</div>';
     }
 
     function buildSinglePaperMarkup(skipAutoSum) {
+      var session = document.getElementById("qpSession").value;
       var term = document.getElementById("qpTerm").value;
       var cls = document.getElementById("qpClass").value;
       var subj = document.getElementById("qpSubject").value;
       var time = document.getElementById("qpTime").value;
       var layout = document.getElementById("qpLayoutMode").value;
+      var showMarks = document.getElementById("toggleShowMarks").checked;
       var raw = document.getElementById("qpRawInput").value;
 
       var lines = raw.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
@@ -901,12 +901,8 @@
       });
 
       var marksInputEl = document.getElementById("qpMarks");
-      var tagEl = document.getElementById("autoSumTag");
-      if (!skipAutoSum && autoSumTotal > 0) {
+      if (!skipAutoSum && showMarks && autoSumTotal > 0) {
         marksInputEl.value = autoSumTotal;
-        if (tagEl) tagEl.innerText = "(Auto-Sum)";
-      } else if (tagEl) {
-        tagEl.innerText = "";
       }
       var marks = marksInputEl.value;
 
@@ -953,7 +949,7 @@
           '<div style="text-align:center;">' +
             '<h1>ASSENT PUBLIC SCHOOL</h1>' +
             '<div class="sub-loc">Singhiya Khurd, Samastipur, Bihar - 848113</div>' +
-            '<div class="eco-term-pill">' + term + '</div>' +
+            '<div class="eco-term-pill">' + term + ' EXAMINATION ' + session + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="eco-meta-bar">' +
@@ -1004,9 +1000,11 @@
       }).from(el).save();
     }
 
-    window.addEventListener("DOMContentLoaded", function() {
-      loadSampleClass2English();
-      refreshSavedPapersDropdown("");
+    window.addEventListener("DOMContentLoaded", async function() {
+      var loadedFromFolder = await loadPaperFromUrlParam();
+      if (!loadedFromFolder) {
+        loadSampleClass2English();
+      }
     });
   </script>
 </body>
