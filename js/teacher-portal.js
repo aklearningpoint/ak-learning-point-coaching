@@ -1,5 +1,6 @@
 // =========================================================================
-// TEACHER CONTROL PANEL: GMAIL ROLE AUTH, FOLDER HIERARCHY & FIRESTORE SYNC
+// TEACHER CONTROL PANEL: GMAIL ROLE AUTH, FOLDER HIERARCHY, ECO PRINT & FIRESTORE SYNC
+// File: js/teacher-portal.js (Complete Full-File Replaceable Code)
 // =========================================================================
 
 var cachedSheetAttempts = [];
@@ -521,7 +522,7 @@ async function renderTeacherQuizList() {
         '<button onclick="togglePublishStatus(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:' + (isDraft ? '#16a34a' : '#64748b') + ';">' + (isDraft ? 'Publish' : 'Unpublish') + '</button>' +
         '<button onclick="openQuizLeaderboard(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#0284c7;">Leaderboard</button>' +
         '<button onclick="openQuizEditorModal(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#d97706;">Edit</button>' +
-        '<button onclick="printActualQuizByIndex(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#059669;"><i class="fas fa-print"></i></button>' +
+        '<button onclick="printActualQuizByIndex(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#059669;" title="Eco-Friendly A4 Question Paper Print"><i class="fas fa-print"></i></button>' +
         '<button onclick="deleteQuizPermanently(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#dc2626;"><i class="fas fa-trash"></i></button>' +
         '</div>' +
         '</div>' +
@@ -611,7 +612,7 @@ async function saveTeacherMaterial() {
 }
 
 // =========================================================================
-// REMAINING LEADERBOARD & UTILITIES
+// REMAINING LEADERBOARD, ECO-FRIENDLY A4 PRINT & UTILITIES
 // =========================================================================
 
 function startTeacherTestPreview(idx) {
@@ -732,11 +733,132 @@ function saveEditedQuizChanges(idx) {
   renderTeacherDashboard();
 }
 
+// =========================================================================
+// ECO-FRIENDLY 2-COLUMN A4 QUESTION PAPER & ANSWER KEY PRINT ENGINE
+// =========================================================================
+function escapePrintHtml(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 function printActualQuizByIndex(idx) {
   var quiz = activeTeacherQuizzes[idx];
-  if (!quiz || !quiz.questions) return;
+  if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
+    alert("Is quiz me koi questions nahi mile!");
+    return;
+  }
+
+  var includeAnswerKey = confirm(
+    "Kya aap Question Paper ke neeche ANSWER KEY bhi print karna chahte hain?\n\n" +
+    "• OK dabayein = Answer Key ke saath (Teacher / Practice Copy)\n" +
+    "• Cancel dabayein = Bina Answer Key ke (Student Exam Paper)"
+  );
+
+  var letters = ["a", "b", "c", "d", "e"];
+  var answerKeyItems = [];
+
+  var questionsHtml = quiz.questions.map(function(item, qIdx) {
+    var qText = item.q || item.question || item.text || "";
+    var opts = Array.isArray(item.options) ? item.options : (Array.isArray(item.opts) ? item.opts : []);
+
+    // Resolve correct answer letter
+    var ansLetter = "";
+    if (typeof item.ans === "number" && letters[item.ans]) {
+      ansLetter = letters[item.ans];
+    } else if (typeof item.answer === "number" && letters[item.answer]) {
+      ansLetter = letters[item.answer];
+    } else {
+      var rawAns = String(item.ans !== undefined ? item.ans : (item.answer !== undefined ? item.answer : "")).trim();
+      var lowerAns = rawAns.toLowerCase();
+      if (letters.indexOf(lowerAns) !== -1) {
+        ansLetter = lowerAns;
+      } else if (opts.length > 0) {
+        var foundIdx = opts.findIndex(function(o) { return String(o).trim().toLowerCase() === lowerAns; });
+        if (foundIdx !== -1 && letters[foundIdx]) ansLetter = letters[foundIdx];
+        else ansLetter = rawAns;
+      }
+    }
+    answerKeyItems.push("<b>Q" + (qIdx + 1) + ":</b> (" + (ansLetter || "—") + ")");
+
+    var optsHtml = opts.map(function(optText, oIdx) {
+      var lbl = letters[oIdx] || String(oIdx + 1);
+      return '<span class="eco-opt">(' + lbl + ') ' + escapePrintHtml(optText) + '</span>';
+    }).join("");
+
+    return '<div class="eco-q-block">' +
+      '<div class="eco-q-text"><b>Q' + (qIdx + 1) + '.</b> ' + escapePrintHtml(qText) + '</div>' +
+      '<div class="eco-opts-grid">' + optsHtml + '</div>' +
+    '</div>';
+  }).join("");
+
+  var answerKeySectionHtml = includeAnswerKey
+    ? '<div class="eco-ans-box">' +
+        '<div class="eco-ans-title">ANSWER KEY — ' + escapePrintHtml(quiz.title) + '</div>' +
+        '<div class="eco-ans-grid">' + answerKeyItems.join(" &nbsp;|&nbsp; ") + '</div>' +
+      '</div>'
+    : '';
+
+  var totalQ = quiz.questions.length;
+  var durationLabel = (quiz.timerType === "per_question")
+    ? (totalQ + " Qs × " + (quiz.timerValue || 30) + "s")
+    : (quiz.timerType === "none" ? "No Limit" : ((quiz.timerValue || 15) + " Mins"));
+
   var printWindow = window.open("", "_blank");
-  printWindow.document.write('<html><head><title>' + quiz.title + '</title></head><body><h2>' + quiz.title + '</h2><p>Print preview generated.</p><script>window.print();<\/script></body></html>');
+  if (!printWindow) {
+    alert("Popup blocked! Browser settings me popups allow karein.");
+    return;
+  }
+
+  printWindow.document.write(
+    '<!DOCTYPE html>' +
+    '<html><head><meta charset="UTF-8"><title>' + escapePrintHtml(quiz.title) + ' - AK Learning Point</title>' +
+    '<style>' +
+      '@page { size: A4 portrait; margin: 8mm; }' +
+      '* { box-sizing: border-box; }' +
+      'body { font-family: "Segoe UI", Arial, sans-serif; color: #000; margin: 0; padding: 0; font-size: 11px; line-height: 1.3; }' +
+      '.eco-sheet { border: 2px solid #000; padding: 10px 12px; }' +
+      '.eco-header { text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 6px; margin-bottom: 6px; }' +
+      '.eco-header h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }' +
+      '.eco-header .sub { font-size: 10.5px; font-weight: 700; margin-top: 2px; }' +
+      '.eco-topic-pill { display: inline-block; border: 1px solid #000; padding: 2px 12px; border-radius: 10px; font-weight: 800; font-size: 11px; margin-top: 4px; }' +
+      '.eco-meta { display: flex; justify-content: space-between; font-weight: 700; font-size: 10.5px; border-bottom: 1px solid #000; padding-bottom: 4px; margin-bottom: 6px; }' +
+      '.eco-stu-row { display: flex; justify-content: space-between; font-size: 10.5px; border-bottom: 1px dashed #666; padding-bottom: 5px; margin-bottom: 8px; }' +
+      '.eco-two-col { column-count: 2; column-gap: 16px; column-rule: 1px solid #999; }' +
+      '.eco-q-block { break-inside: avoid; page-break-inside: avoid; margin-bottom: 7px; padding-bottom: 4px; border-bottom: 0.5px dotted #ccc; }' +
+      '.eco-q-text { font-size: 11px; margin-bottom: 3px; }' +
+      '.eco-opts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; padding-left: 10px; font-size: 10.5px; }' +
+      '.eco-opt { display: block; }' +
+      '.eco-ans-box { margin-top: 10px; border: 1.5px solid #000; padding: 6px 8px; background: #f8fafc; break-inside: avoid; }' +
+      '.eco-ans-title { font-weight: 900; font-size: 10.5px; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 4px; text-transform: uppercase; }' +
+      '.eco-ans-grid { font-size: 10px; line-height: 1.45; }' +
+    '</style></head><body>' +
+    '<div class="eco-sheet">' +
+      '<div class="eco-header">' +
+        '<h1>AK LEARNING POINT COACHING</h1>' +
+        '<div class="sub">Online & Offline Test Series • CBSE & BSEB Curriculum</div>' +
+        '<div class="eco-topic-pill">' + escapePrintHtml(quiz.title) + '</div>' +
+      '</div>' +
+      '<div class="eco-meta">' +
+        '<span>Board: ' + escapePrintHtml(quiz.board || "CBSE") + '</span>' +
+        '<span>Class: ' + escapePrintHtml(quiz.className || "All") + '</span>' +
+        '<span>Subject: ' + escapePrintHtml(quiz.subject || "General") + '</span>' +
+        '<span>Questions: ' + totalQ + ' | Time: ' + durationLabel + '</span>' +
+      '</div>' +
+      '<div class="eco-stu-row">' +
+        '<span><b>Student Name:</b> ________________________</span>' +
+        '<span><b>Roll / Mobile:</b> _________________</span>' +
+        '<span><b>Date:</b> ___/___/2026</span>' +
+      '</div>' +
+      '<div class="eco-two-col">' + questionsHtml + '</div>' +
+      answerKeySectionHtml +
+    '</div>' +
+    '<script>window.onload = function() { setTimeout(function(){ window.print(); }, 200); };<\/script>' +
+    '</body></html>'
+  );
+  printWindow.document.close();
 }
 
 function shareQuizOnWhatsApp(idx) {
