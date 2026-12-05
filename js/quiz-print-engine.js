@@ -1,6 +1,6 @@
 // =========================================================================
-// STATIC PRINT ENGINE: CUSTOM INSTITUTION HEADER, CLEAR FONT & SEPARATE ANSWER KEY
-// File: js/quiz-print-engine.js (Create New File in root js/ folder)
+// STATIC PRINT ENGINE: CUSTOM INSTITUTION HEADER, ECO/CLEAR FONT MODES & SEPARATE ANSWER KEY
+// File: js/quiz-print-engine.js (Complete Full-File Replaceable Code)
 // =========================================================================
 
 function escapeQuizPrintHtml(text) {
@@ -64,7 +64,7 @@ function openQuizPrintSetupModal(idx) {
 
   var savedInstName = localStorage.getItem("ak_print_inst_name") || "AK LEARNING POINT COACHING";
   var savedInstSub = localStorage.getItem("ak_print_inst_sub") || "Singhiya Khurd, Samastipur, Bihar";
-  var savedFontMode = localStorage.getItem("ak_print_font_mode") || "extra";
+  var savedFontMode = localStorage.getItem("ak_print_font_mode") || "eco";
   var totalQ = quiz.questions.length;
 
   var existing = document.getElementById("quizPrintSetupModal");
@@ -99,10 +99,11 @@ function openQuizPrintSetupModal(idx) {
             '<input type="number" id="qpPrintFullMarks" value="' + totalQ + '" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:8px;">' +
           '</div>' +
           '<div class="form-group" style="margin:0;">' +
-            '<label style="font-size:0.82rem; font-weight:700;">Font Clarity & Size:</label>' +
+            '<label style="font-size:0.82rem; font-weight:700;">Font & Page Style:</label>' +
             '<select id="qpPrintFontMode" style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:8px; font-weight:700;">' +
-              '<option value="extra" ' + (savedFontMode === "extra" ? "selected" : "") + '>Extra Clear & Large (14px)</option>' +
-              '<option value="standard" ' + (savedFontMode === "standard" ? "selected" : "") + '>Standard Clear (12.5px)</option>' +
+              '<option value="eco" ' + (savedFontMode === "eco" ? "selected" : "") + '>Eco-Friendly Compact (10.5px - Min Pages)</option>' +
+              '<option value="standard" ' + (savedFontMode === "standard" ? "selected" : "") + '>Standard Clear (12px)</option>' +
+              '<option value="extra" ' + (savedFontMode === "extra" ? "selected" : "") + '>Extra Large (14px - Weak Eyesight)</option>' +
             '</select>' +
           '</div>' +
         '</div>' +
@@ -131,7 +132,7 @@ function executeQuizEcoPrint(idx) {
   var instName = (document.getElementById("qpPrintInstName").value || "AK LEARNING POINT COACHING").trim();
   var instSub = (document.getElementById("qpPrintInstSub").value || "").trim();
   var fullMarks = document.getElementById("qpPrintFullMarks").value || "";
-  var fontMode = document.getElementById("qpPrintFontMode").value || "extra";
+  var fontMode = document.getElementById("qpPrintFontMode").value || "eco";
   var includeAnswerKeyPage = (document.getElementById("qpPrintIncludeAns").value === "yes");
 
   localStorage.setItem("ak_print_inst_name", instName);
@@ -166,11 +167,18 @@ function printActualQuizByIndex(idx, customOpts) {
   var instSub = customOpts.instSub || "";
   var totalQ = quiz.questions.length;
   var fullMarks = customOpts.fullMarks || totalQ;
-  var isExtraLarge = (customOpts.fontMode === "extra");
+  var mode = customOpts.fontMode || "eco";
   var includeAnswerKeyPage = Boolean(customOpts.includeAnswerKeyPage);
 
-  var qFontSize = isExtraLarge ? "14px" : "12.5px";
-  var optFontSize = isExtraLarge ? "13.5px" : "12px";
+  // Mode-based compact vs clear sizing
+  var pageMargin = (mode === "eco") ? "6mm" : "8mm";
+  var qFontSize = (mode === "eco") ? "10.5px" : (mode === "extra" ? "14px" : "12px");
+  var optFontSize = (mode === "eco") ? "10px" : (mode === "extra" ? "13.5px" : "11.5px");
+  var qLineHeight = (mode === "eco") ? "1.26" : "1.4";
+  var qBlockMargin = (mode === "eco") ? "5px" : "9px";
+  var qBlockPad = (mode === "eco") ? "3px" : "6px";
+  var colGap = (mode === "eco") ? "14px" : "18px";
+  var longOptLimit = (mode === "eco") ? 36 : 24;
 
   var letters = ["a", "b", "c", "d", "e"];
   var answerKeyCells = [];
@@ -184,7 +192,7 @@ function printActualQuizByIndex(idx, customOpts) {
       '<div class="ans-cell"><b>Q' + (qIdx + 1) + '.</b> (' + escapeQuizPrintHtml(ansLetter) + ')</div>'
     );
 
-    var hasLongOpt = opts.some(function(o) { return String(o || "").length > 24; });
+    var hasLongOpt = opts.some(function(o) { return String(o || "").length > longOptLimit; });
     var optsGridClass = hasLongOpt ? "eco-opts-stack" : "eco-opts-grid";
 
     var optsHtml = opts.map(function(optText, oIdx) {
@@ -225,25 +233,25 @@ function printActualQuizByIndex(idx, customOpts) {
     '<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">' +
     '<title>' + escapeQuizPrintHtml(quiz.title) + ' - ' + escapeQuizPrintHtml(instName) + '</title>' +
     '<style>' +
-      '@page { size: A4 portrait; margin: 8mm; }' +
+      '@page { size: A4 portrait; margin: ' + pageMargin + '; }' +
       '* { box-sizing: border-box; }' +
-      'body { font-family: Arial, Helvetica, sans-serif; color: #000000; margin: 0; padding: 8px; background: #ffffff; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }' +
-      '.eco-sheet { width: 100%; border: 2px solid #000; padding: 10px 14px; }' +
-      '.eco-header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 8px; }' +
-      '.eco-header h1 { margin: 0; font-size: 21px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; color: #000; }' +
-      '.eco-header .sub { font-size: 12px; font-weight: 700; margin-top: 2px; color: #000; }' +
-      '.eco-topic-pill { display: inline-block; border: 1.5px solid #000; padding: 3px 16px; border-radius: 12px; font-weight: 800; font-size: 12.5px; margin-top: 5px; background: #f8fafc; color: #000; }' +
-      '.eco-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-weight: 800; font-size: 11.5px; border-bottom: 1.5px solid #000; padding-bottom: 5px; margin-bottom: 6px; color: #000; }' +
-      '.eco-stu-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 11.5px; border-bottom: 1.5px dashed #333; padding-bottom: 6px; margin-bottom: 10px; color: #000; }' +
-      '.eco-two-col { column-count: 2; column-gap: 20px; column-rule: 1.5px solid #444; width: 100%; }' +
-      '.eco-q-block { break-inside: avoid; page-break-inside: avoid; margin-bottom: 10px; padding-bottom: 7px; border-bottom: 0.8px solid #cbd5e1; word-wrap: break-word; }' +
-      '.eco-q-text { font-size: ' + qFontSize + '; font-weight: 700; color: #000000; margin-bottom: 4px; line-height: 1.42; }' +
-      '.eco-opts-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px 10px; padding-left: 12px; font-size: ' + optFontSize + '; font-weight: 500; color: #000000; }' +
-      '.eco-opts-stack { display: flex; flex-direction: column; gap: 3px; padding-left: 12px; font-size: ' + optFontSize + '; font-weight: 500; color: #000000; }' +
-      '.eco-opt { word-wrap: break-word; overflow-wrap: break-word; line-height: 1.38; color: #000000; }' +
-      '.answer-key-page { page-break-before: always; break-before: page; width: 100%; border: 2px solid #000; padding: 14px 16px; margin-top: 16px; }' +
-      '.ans-grid-5col { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }' +
-      '.ans-cell { border: 1.5px solid #000; padding: 7px 8px; text-align: center; font-size: 13px; border-radius: 5px; background: #f8fafc; color: #000; }' +
+      'body { font-family: Arial, Helvetica, sans-serif; color: #000000; margin: 0; padding: 6px; background: #ffffff; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }' +
+      '.eco-sheet { width: 100%; border: 2px solid #000; padding: 8px 10px; }' +
+      '.eco-header { text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 5px; margin-bottom: 5px; }' +
+      '.eco-header h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase; color: #000; }' +
+      '.eco-header .sub { font-size: 10.5px; font-weight: 700; margin-top: 1px; color: #000; }' +
+      '.eco-topic-pill { display: inline-block; border: 1.2px solid #000; padding: 2px 12px; border-radius: 10px; font-weight: 800; font-size: 11px; margin-top: 3px; background: #f8fafc; color: #000; }' +
+      '.eco-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; font-weight: 800; font-size: 10.5px; border-bottom: 1.2px solid #000; padding-bottom: 4px; margin-bottom: 4px; color: #000; }' +
+      '.eco-stu-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 10.5px; border-bottom: 1px dashed #444; padding-bottom: 4px; margin-bottom: 6px; color: #000; }' +
+      '.eco-two-col { column-count: 2; column-gap: ' + colGap + '; column-rule: 1px solid #666; width: 100%; }' +
+      '.eco-q-block { break-inside: avoid; page-break-inside: avoid; margin-bottom: ' + qBlockMargin + '; padding-bottom: ' + qBlockPad + '; border-bottom: 0.5px dotted #94a3b8; word-wrap: break-word; }' +
+      '.eco-q-text { font-size: ' + qFontSize + '; font-weight: 700; color: #000000; margin-bottom: 2px; line-height: ' + qLineHeight + '; }' +
+      '.eco-opts-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1px 8px; padding-left: 8px; font-size: ' + optFontSize + '; font-weight: 500; color: #000000; }' +
+      '.eco-opts-stack { display: flex; flex-direction: column; gap: 1px; padding-left: 8px; font-size: ' + optFontSize + '; font-weight: 500; color: #000000; }' +
+      '.eco-opt { word-wrap: break-word; overflow-wrap: break-word; line-height: ' + qLineHeight + '; color: #000000; }' +
+      '.answer-key-page { page-break-before: always; break-before: page; width: 100%; border: 2px solid #000; padding: 12px 14px; margin-top: 14px; }' +
+      '.ans-grid-5col { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }' +
+      '.ans-cell { border: 1.2px solid #000; padding: 5px 6px; text-align: center; font-size: 11.5px; border-radius: 4px; background: #f8fafc; color: #000; }' +
       '@media print { body { padding: 0; } .answer-key-page { margin-top: 0; } }' +
     '</style></head><body>' +
     '<div class="eco-sheet">' +
