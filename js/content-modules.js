@@ -1,4 +1,5 @@
-// Content Modules: Results, Rewarding Contests, Coaching, Flip-Book, A4 OMR & Ad Banner
+// Content Modules: Results, Rewarding Contests, Coaching, Flip-Book, High-Visibility A4 OMR & Ad Banner
+// File: js/content-modules.js (Complete Full-File Replaceable Code)
 
 function getModuleData(key, fallback) {
   try {
@@ -398,7 +399,7 @@ function openStudyMaterialModal() {
   window.location.href = "learning-hub.html";
 }
 
-// 5. OMR PRINTABLE SHEET ENGINE (A4 100 Q)
+// 5. HIGH-VISIBILITY LARGE-BUBBLE FULL-A4 OMR PRINTABLE SHEET ENGINE
 function openOmrPrintModal() {
   if (typeof toggleDrawer === "function") {
     var d = document.getElementById("drawerOverlay");
@@ -408,7 +409,7 @@ function openOmrPrintModal() {
   var html = '<div class="modal-overlay" style="display:flex;">' +
     '<div class="modal-card">' +
     '<div class="modal-header">' +
-    '<h3><i class="fas fa-dot-circle" style="color:#d97706;"></i> Print OMR Answer Sheet</h3>' +
+    '<h3><i class="fas fa-dot-circle" style="color:#d97706;"></i> Print Large-Bubble OMR Sheet</h3>' +
     '<button class="close-btn" onclick="closeDynamicView()"><i class="fas fa-times"></i></button>' +
     '</div>' +
     '<div class="form-group">' +
@@ -422,14 +423,25 @@ function openOmrPrintModal() {
     '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
     '<div class="form-group">' +
     '<label>Total Questions (10 to 100)</label>' +
-    '<input type="number" id="omrTotalQ" value="100" min="10" max="100">' +
+    '<select id="omrTotalQ">' +
+      '<option value="20">20 Questions (Extra Large Bubbles)</option>' +
+      '<option value="25">25 Questions (Extra Large Bubbles)</option>' +
+      '<option value="30">30 Questions (Large Bubbles)</option>' +
+      '<option value="50">50 Questions (2 Wide Columns)</option>' +
+      '<option value="60">60 Questions (3 Wide Columns)</option>' +
+      '<option value="80">80 Questions (4 Large Columns)</option>' +
+      '<option value="100" selected>100 Questions (Full A4 Large Bubbles)</option>' +
+    '</select>' +
     '</div>' +
     '<div class="form-group">' +
     '<label>Full Marks</label>' +
     '<input type="number" id="omrFullMarks" value="100">' +
     '</div>' +
     '</div>' +
-    '<button class="btn-primary" style="background:#059669;" onclick="generateA4OmrSheet()"><i class="fas fa-print"></i> Generate & Print A4 OMR Sheet</button>' +
+    '<p style="font-size:0.78rem; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; padding:8px; border-radius:8px; margin:8px 0 12px 0;">' +
+    '<i class="fas fa-eye"></i> <b>Vision-Friendly Design:</b> Extra-large bold bubbles, high-contrast row shading, aur poora A4 page cover karne wala layout taaki kisi bacche ko dekhne me dikat na ho.' +
+    '</p>' +
+    '<button class="btn-primary" style="background:#059669;" onclick="generateA4OmrSheet()"><i class="fas fa-print"></i> Generate & Print Full-A4 OMR</button>' +
     '<div style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:10px; display:flex; justify-content:space-between;">' +
     '<button class="nav-pill-btn nav-back-btn" onclick="closeDynamicView()"><i class="fas fa-arrow-left"></i> Back</button>' +
     '<button class="nav-pill-btn nav-home-btn" onclick="goHome()"><i class="fas fa-home"></i> Home</button>' +
@@ -440,81 +452,129 @@ function openOmrPrintModal() {
 }
 
 function generateA4OmrSheet() {
-  var title = document.getElementById("omrHeaderTitle").value;
-  var address = document.getElementById("omrAddress").value;
+  var title = document.getElementById("omrHeaderTitle").value || "AK LEARNING POINT COACHING";
+  var address = document.getElementById("omrAddress").value || "";
   var totalQ = parseInt(document.getElementById("omrTotalQ").value, 10) || 100;
-  var fullMarks = document.getElementById("omrFullMarks").value || 100;
+  var fullMarks = document.getElementById("omrFullMarks").value || totalQ;
 
-  var win = window.open("", "_blank");
+  // Smart column count & bubble sizing so the entire A4 sheet is filled cleanly with large readable bubbles
   var cols = 4;
+  var bubbleSize = 21;
+  var bubbleFont = 10;
+  var qFont = 11.5;
+
+  if (totalQ <= 25) {
+    cols = 1;
+    bubbleSize = 28;
+    bubbleFont = 12;
+    qFont = 14;
+  } else if (totalQ <= 50) {
+    cols = 2;
+    bubbleSize = 26;
+    bubbleFont = 11.5;
+    qFont = 13;
+  } else if (totalQ <= 75) {
+    cols = 3;
+    bubbleSize = 23;
+    bubbleFont = 10.5;
+    qFont = 12;
+  }
+
   var qPerCol = Math.ceil(totalQ / cols);
   var columnsHtml = "";
 
   for (var c = 0; c < cols; c++) {
-    var colRows = "";
+    var colRows = '<div class="col-head"><span>Q.No</span><span>OPTIONS</span></div>';
     for (var i = 1; i <= qPerCol; i++) {
       var qNum = c * qPerCol + i;
       if (qNum <= totalQ) {
-        colRows += '<div class="omr-row">' +
+        var isShaded = (i % 2 === 0);
+        var isGroupEnd = (i % 5 === 0 && i < qPerCol);
+        var rowClass = "omr-row" + (isShaded ? " row-alt" : "") + (isGroupEnd ? " row-group-sep" : "");
+        colRows += '<div class="' + rowClass + '">' +
           '<span class="q-num">' + (qNum < 10 ? '0' + qNum : qNum) + '.</span>' +
-          '<span class="bubble">A</span>' +
-          '<span class="bubble">B</span>' +
-          '<span class="bubble">C</span>' +
-          '<span class="bubble">D</span>' +
-          '</div>';
+          '<div class="bubbles-group">' +
+            '<span class="bubble">A</span>' +
+            '<span class="bubble">B</span>' +
+            '<span class="bubble">C</span>' +
+            '<span class="bubble">D</span>' +
+          '</div>' +
+        '</div>';
+      } else {
+        colRows += '<div class="omr-row empty-row"></div>';
       }
     }
     columnsHtml += '<div class="omr-column">' + colRows + '</div>';
   }
 
+  var win = window.open("", "_blank");
+  if (!win) {
+    alert("Popup blocked! Browser me popup allow karein.");
+    return;
+  }
+
   win.document.write(
-    '<html><head><title>OMR Sheet - ' + title + '</title>' +
+    '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+    '<title>OMR Sheet - ' + title + '</title>' +
     '<style>' +
-    '@page { size: A4 portrait; margin: 8mm; }' +
-    'body { font-family: Arial, sans-serif; margin: 0; padding: 0; color: #111; }' +
-    '.omr-container { border: 2px solid #141e37; padding: 10px; height: 98vh; box-sizing: border-box; position: relative; }' +
-    '.watermark { position: absolute; top: 38%; left: 16%; font-size: 50pt; color: rgba(0,0,0,0.04); transform: rotate(-30deg); font-weight: bold; pointer-events: none; }' +
-    '.header { text-align: center; border-bottom: 2px solid #141e37; padding-bottom: 6px; }' +
-    '.header h2 { margin: 0; font-size: 16pt; font-weight: 900; }' +
-    '.header p { margin: 2px 0 0; font-size: 9pt; color: #444; }' +
-    '.meta-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; font-size: 9.5pt; margin: 8px 0; border-bottom: 1.5px solid #141e37; padding-bottom: 8px; }' +
-    '.meta-item { border-bottom: 1px dotted #333; height: 18px; }' +
-    '.rules-bar { display: flex; justify-content: space-between; font-size: 8pt; background: #f1f5f9; padding: 4px; margin-bottom: 8px; border: 1px solid #cbd5e1; }' +
-    '.omr-grid { display: flex; justify-content: space-between; gap: 6px; }' +
-    '.omr-column { flex: 1; border: 1px solid #94a3b8; padding: 4px; border-radius: 4px; }' +
-    '.omr-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; font-size: 8pt; }' +
-    '.q-num { font-weight: bold; width: 22px; }' +
-    '.bubble { display: inline-flex; width: 14px; height: 14px; border: 1px solid #141e37; border-radius: 50%; align-items: center; justify-content: center; font-size: 7pt; font-weight: bold; }' +
-    '.footer-signs { display: flex; justify-content: space-between; margin-top: 20px; font-size: 9pt; font-weight: bold; }' +
+      '@page { size: A4 portrait; margin: 6mm; }' +
+      '* { box-sizing: border-box; }' +
+      'body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; padding: 0; color: #000; background: #fff; }' +
+      '.omr-container { border: 2.5px solid #000; padding: 10px 12px; width: 100%; height: 284mm; display: flex; flex-direction: column; justify-content: space-between; position: relative; }' +
+      '.watermark { position: absolute; top: 44%; left: 12%; font-size: 46pt; color: rgba(0,0,0,0.035); transform: rotate(-28deg); font-weight: 900; pointer-events: none; white-space: nowrap; }' +
+      '.header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; }' +
+      '.header h2 { margin: 0; font-size: 19pt; font-weight: 900; letter-spacing: 0.6px; text-transform: uppercase; }' +
+      '.header p { margin: 2px 0 0; font-size: 10.5pt; font-weight: 700; color: #222; }' +
+      '.title-badge { display: inline-block; background: #000; color: #fff; font-size: 10.5pt; font-weight: 800; padding: 3px 16px; border-radius: 14px; margin-top: 5px; letter-spacing: 0.5px; }' +
+      '.meta-grid { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 10px 14px; font-size: 10.5pt; margin: 8px 0; border-bottom: 2px solid #000; padding-bottom: 8px; }' +
+      '.meta-box { display: flex; align-items: flex-end; gap: 6px; font-weight: 800; }' +
+      '.meta-line { flex: 1; border-bottom: 1.5px solid #000; height: 18px; }' +
+      '.rules-bar { display: flex; justify-content: space-between; font-size: 9.5pt; font-weight: 700; background: #f1f5f9; padding: 6px 10px; margin-bottom: 8px; border: 1.5px solid #000; border-radius: 4px; }' +
+      '.omr-grid { flex: 1; display: flex; justify-content: space-between; gap: 8px; min-height: 0; }' +
+      '.omr-column { flex: 1; border: 2px solid #000; border-radius: 6px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }' +
+      '.col-head { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; font-size: 9.5pt; font-weight: 800; padding: 4px 8px; letter-spacing: 0.5px; }' +
+      '.omr-row { flex: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 7px; border-bottom: 0.5px solid #cbd5e1; }' +
+      '.omr-row.row-alt { background: #f1f5f9; }' +
+      '.omr-row.row-group-sep { border-bottom: 1.8px solid #000; }' +
+      '.omr-row.empty-row { border-bottom: none; }' +
+      '.q-num { font-weight: 900; font-size: ' + qFont + 'pt; width: 32px; color: #000; }' +
+      '.bubbles-group { display: flex; align-items: center; gap: 6px; }' +
+      '.bubble { display: inline-flex; width: ' + bubbleSize + 'px; height: ' + bubbleSize + 'px; border: 1.8px solid #000; border-radius: 50%; align-items: center; justify-content: center; font-size: ' + bubbleFont + 'pt; font-weight: 900; color: #000; background: #fff; }' +
+      '.footer-signs { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 10px; padding-top: 14px; font-size: 10.5pt; font-weight: 800; }' +
+      '.sign-slot { border-top: 1.5px solid #000; padding-top: 3px; width: 200px; text-align: center; }' +
+      '@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }' +
     '</style></head><body>' +
     '<div class="omr-container">' +
-    '<div class="watermark">AK LEARNING POINT</div>' +
-    '<div class="header">' +
-    '<h2>' + title + '</h2>' +
-    (address ? '<p>' + address + '</p>' : '') +
-    '<div style="font-size:10pt; font-weight:bold; margin-top:4px;">OMR ANSWER SHEET • FULL MARKS: ' + fullMarks + '</div>' +
+      '<div class="watermark">AK LEARNING POINT</div>' +
+      '<div class="header">' +
+        '<h2>' + title + '</h2>' +
+        (address ? '<p>' + address + '</p>' : '') +
+        '<div class="title-badge">OMR ANSWER SHEET • TOTAL QUESTIONS: ' + totalQ + ' • FULL MARKS: ' + fullMarks + '</div>' +
+      '</div>' +
+      '<div class="meta-grid">' +
+        '<div class="meta-box"><span>Student Name:</span><div class="meta-line"></div></div>' +
+        '<div class="meta-box"><span>Class:</span><div class="meta-line"></div></div>' +
+        '<div class="meta-box"><span>Roll No:</span><div class="meta-line"></div></div>' +
+        '<div class="meta-box"><span>Subject:</span><div class="meta-line"></div></div>' +
+        '<div class="meta-box"><span>Mobile:</span><div class="meta-line"></div></div>' +
+        '<div class="meta-box"><span>Date:</span><div class="meta-line"></div></div>' +
+      '</div>' +
+      '<div class="rules-bar">' +
+        '<span>1. Use Blue / Black Ball Pen only</span>' +
+        '<span>2. Darken Circle Completely: <b>●</b></span>' +
+        '<span>3. Do not cut or overwrite</span>' +
+      '</div>' +
+      '<div class="omr-grid">' + columnsHtml + '</div>' +
+      '<div class="footer-signs">' +
+        '<div class="sign-slot">Signature of Student</div>' +
+        '<div class="sign-slot">Invigilator Signature</div>' +
+        '<div class="sign-slot">Controller of Examinations</div>' +
+      '</div>' +
     '</div>' +
-    '<div class="meta-grid">' +
-    '<div><strong>Candidate Name:</strong> <div class="meta-item"></div></div>' +
-    '<div><strong>Class:</strong> <div class="meta-item"></div></div>' +
-    '<div><strong>Roll No:</strong> <div class="meta-item"></div></div>' +
-    '<div><strong>Subject:</strong> <div class="meta-item"></div></div>' +
-    '<div><strong>Date:</strong> <div class="meta-item"></div></div>' +
-    '<div><strong>Invigilator Sign:</strong> <div class="meta-item"></div></div>' +
-    '</div>' +
-    '<div class="rules-bar">' +
-    '<span>• Use Blue / Black Ball Point Pen only.</span>' +
-    '<span>• Darken completely: ●</span>' +
-    '<span>• Do not fold or make stray marks.</span>' +
-    '</div>' +
-    '<div class="omr-grid">' + columnsHtml + '</div>' +
-    '<div class="footer-signs">' +
-    '<span>Signature of Candidate</span>' +
-    '<span>Controller of Examinations</span>' +
-    '</div></div>' +
-    '<script>window.print();<\/script>' +
+    '<script>window.onload = function() { setTimeout(function(){ window.print(); }, 250); };<\/script>' +
     '</body></html>'
   );
+  win.document.close();
 }
 
 // 6. COACHING REGISTRATION HANDLER (Firestore Synced)
