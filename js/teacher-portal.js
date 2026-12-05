@@ -83,7 +83,6 @@ async function openTeacherPortal() {
     }
   }
 
-  // Fallback password modal only if offline / Auth SDK unavailable
   var appConfig = getTeacherData("ak_app_config", { teacherPass: "pass" });
   var correctPass = (appConfig && appConfig.teacherPass) ? appConfig.teacherPass : "pass";
   if (typeof openPasswordModal === "function") {
@@ -370,7 +369,7 @@ async function renderTeacherQuizList() {
 
   var filteredByBoard = getBoardFilteredQuizzes();
 
-  // LEVEL 1: CLASS FOLDERS (Filtered by selected Board Dropdown)
+  // LEVEL 1: CLASS FOLDERS
   if (teacherFolderState.level === "classes") {
     var classGroups = {};
     filteredByBoard.forEach(function(q) {
@@ -460,7 +459,7 @@ async function renderTeacherQuizList() {
     return;
   }
 
-  // LEVEL 3: ALPHABETICAL (NAME-WISE) CHAPTER LIST WITH CREATION DATE & ALL ACTIONS
+  // LEVEL 3: ALPHABETICAL (NAME-WISE) CHAPTER LIST
   if (teacherFolderState.level === "chapters") {
     var selBoard = String(teacherFolderState.selectedBoard || "ALL").toUpperCase();
     var chapterEntries = [];
@@ -477,7 +476,6 @@ async function renderTeacherQuizList() {
       }
     }
 
-    // Sort chapters alphabetically by title (Ch-1, Ch-2, A-Z)
     chapterEntries.sort(function(a, b) {
       return String(a.quiz.title || "").localeCompare(String(b.quiz.title || ""), undefined, { numeric: true, sensitivity: "base" });
     });
@@ -522,7 +520,7 @@ async function renderTeacherQuizList() {
         '<button onclick="togglePublishStatus(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:' + (isDraft ? '#16a34a' : '#64748b') + ';">' + (isDraft ? 'Publish' : 'Unpublish') + '</button>' +
         '<button onclick="openQuizLeaderboard(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#0284c7;">Leaderboard</button>' +
         '<button onclick="openQuizEditorModal(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#d97706;">Edit</button>' +
-        '<button onclick="printActualQuizByIndex(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#059669;" title="Eco-Friendly A4 Question Paper Print"><i class="fas fa-print"></i></button>' +
+        '<button onclick="printActualQuizByIndex(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#059669;" title="Eco-Friendly A4 Question Paper + Separate Answer Key Page"><i class="fas fa-print"></i></button>' +
         '<button onclick="deleteQuizPermanently(' + idx + ')" class="btn-primary" style="width:auto; padding:4px 8px; font-size:0.78rem; margin:0; background:#dc2626;"><i class="fas fa-trash"></i></button>' +
         '</div>' +
         '</div>' +
@@ -734,7 +732,7 @@ function saveEditedQuizChanges(idx) {
 }
 
 // =========================================================================
-// ECO-FRIENDLY 2-COLUMN A4 QUESTION PAPER & ANSWER KEY PRINT ENGINE
+// ECO-FRIENDLY 2-COLUMN A4 QUESTION PAPER + SEPARATE PAGE ANSWER KEY PRINT
 // =========================================================================
 function escapePrintHtml(text) {
   return String(text || "")
@@ -744,6 +742,55 @@ function escapePrintHtml(text) {
     .replace(/"/g, "&quot;");
 }
 
+function resolveQuestionAnswerLetter(item, opts) {
+  var letters = ["a", "b", "c", "d", "e"];
+  var raw = undefined;
+
+  // Check all possible property names used across parser versions
+  var candidateKeys = ["correct", "correctOption", "ans", "answer", "rightAns", "correctAnswer", "correctIndex", "key"];
+  for (var i = 0; i < candidateKeys.length; i++) {
+    if (item[candidateKeys[i]] !== undefined && item[candidateKeys[i]] !== null && item[candidateKeys[i]] !== "") {
+      raw = item[candidateKeys[i]];
+      break;
+    }
+  }
+
+  if (raw === undefined) return "—";
+
+  // Numeric index (0-based or 1-based)
+  if (typeof raw === "number") {
+    if (raw >= 0 && raw < letters.length) return letters[raw];
+    if (raw >= 1 && raw <= letters.length) return letters[raw - 1];
+  }
+
+  var str = String(raw).trim();
+  // Numeric string e.g. "0", "1", "2", "3"
+  if (/^\d+$/.test(str)) {
+    var num = parseInt(str, 10);
+    if (num >= 0 && num < letters.length) return letters[num];
+    if (num >= 1 && num <= letters.length) return letters[num - 1];
+  }
+
+  // Letter format e.g. "a", "(b)", "Option C", "C.", "ans: d"
+  var letterMatch = str.toLowerCase().replace(/^option\s*/i, "").replace(/[\(\)\.\:\-\s]/g, "");
+  if (letters.indexOf(letterMatch) !== -1) {
+    return letterMatch;
+  }
+
+  // Match against full option text
+  if (Array.isArray(opts) && opts.length > 0) {
+    var cleanTarget = str.toLowerCase().replace(/^\([a-e]\)\s*/i, "").trim();
+    for (var j = 0; j < opts.length; j++) {
+      var cleanOpt = String(opts[j] || "").toLowerCase().replace(/^\([a-e]\)\s*/i, "").trim();
+      if (cleanOpt && cleanOpt === cleanTarget) {
+        return letters[j] || str;
+      }
+    }
+  }
+
+  return str;
+}
+
 function printActualQuizByIndex(idx) {
   var quiz = activeTeacherQuizzes[idx];
   if (!quiz || !Array.isArray(quiz.questions) || quiz.questions.length === 0) {
@@ -751,41 +798,29 @@ function printActualQuizByIndex(idx) {
     return;
   }
 
-  var includeAnswerKey = confirm(
-    "Kya aap Question Paper ke neeche ANSWER KEY bhi print karna chahte hain?\n\n" +
-    "• OK dabayein = Answer Key ke saath (Teacher / Practice Copy)\n" +
-    "• Cancel dabayein = Bina Answer Key ke (Student Exam Paper)"
+  var includeAnswerKeyPage = confirm(
+    "Kya aap alag page par ANSWER KEY bhi print karna chahte hain?\n\n" +
+    "• OK dabayein = Question Paper + Alag Page par Answer Key\n" +
+    "• Cancel dabayein = Sirf Student Question Paper (Bina Answer Key)"
   );
 
   var letters = ["a", "b", "c", "d", "e"];
-  var answerKeyItems = [];
+  var answerKeyCells = [];
 
   var questionsHtml = quiz.questions.map(function(item, qIdx) {
     var qText = item.q || item.question || item.text || "";
     var opts = Array.isArray(item.options) ? item.options : (Array.isArray(item.opts) ? item.opts : []);
+    var ansLetter = resolveQuestionAnswerLetter(item, opts);
 
-    // Resolve correct answer letter
-    var ansLetter = "";
-    if (typeof item.ans === "number" && letters[item.ans]) {
-      ansLetter = letters[item.ans];
-    } else if (typeof item.answer === "number" && letters[item.answer]) {
-      ansLetter = letters[item.answer];
-    } else {
-      var rawAns = String(item.ans !== undefined ? item.ans : (item.answer !== undefined ? item.answer : "")).trim();
-      var lowerAns = rawAns.toLowerCase();
-      if (letters.indexOf(lowerAns) !== -1) {
-        ansLetter = lowerAns;
-      } else if (opts.length > 0) {
-        var foundIdx = opts.findIndex(function(o) { return String(o).trim().toLowerCase() === lowerAns; });
-        if (foundIdx !== -1 && letters[foundIdx]) ansLetter = letters[foundIdx];
-        else ansLetter = rawAns;
-      }
-    }
-    answerKeyItems.push("<b>Q" + (qIdx + 1) + ":</b> (" + (ansLetter || "—") + ")");
+    answerKeyCells.push(
+      '<div class="ans-cell"><b>Q' + (qIdx + 1) + '.</b> (' + escapePrintHtml(ansLetter) + ')</div>'
+    );
 
     var optsHtml = opts.map(function(optText, oIdx) {
       var lbl = letters[oIdx] || String(oIdx + 1);
-      return '<span class="eco-opt">(' + lbl + ') ' + escapePrintHtml(optText) + '</span>';
+      // Strip duplicate prefix like "(a) " if already stored inside option text
+      var cleanOptText = String(optText || "").replace(/^\([a-eA-E]\)\s*/, "");
+      return '<div class="eco-opt">(' + lbl + ') ' + escapePrintHtml(cleanOptText) + '</div>';
     }).join("");
 
     return '<div class="eco-q-block">' +
@@ -794,17 +829,21 @@ function printActualQuizByIndex(idx) {
     '</div>';
   }).join("");
 
-  var answerKeySectionHtml = includeAnswerKey
-    ? '<div class="eco-ans-box">' +
-        '<div class="eco-ans-title">ANSWER KEY — ' + escapePrintHtml(quiz.title) + '</div>' +
-        '<div class="eco-ans-grid">' + answerKeyItems.join(" &nbsp;|&nbsp; ") + '</div>' +
-      '</div>'
-    : '';
-
   var totalQ = quiz.questions.length;
   var durationLabel = (quiz.timerType === "per_question")
     ? (totalQ + " Qs × " + (quiz.timerValue || 30) + "s")
     : (quiz.timerType === "none" ? "No Limit" : ((quiz.timerValue || 15) + " Mins"));
+
+  var separateAnswerPageHtml = includeAnswerKeyPage
+    ? '<div class="answer-key-page">' +
+        '<div class="eco-header">' +
+          '<h1>AK LEARNING POINT COACHING</h1>' +
+          '<div class="sub">OFFICIAL ANSWER KEY • ' + escapePrintHtml(quiz.board || "CBSE") + ' • ' + escapePrintHtml(quiz.className || "All") + ' • ' + escapePrintHtml(quiz.subject || "General") + '</div>' +
+          '<div class="eco-topic-pill">' + escapePrintHtml(quiz.title) + ' (Total: ' + totalQ + ' Questions)</div>' +
+        '</div>' +
+        '<div class="ans-grid-5col">' + answerKeyCells.join("") + '</div>' +
+      '</div>'
+    : '';
 
   var printWindow = window.open("", "_blank");
   if (!printWindow) {
@@ -814,26 +853,28 @@ function printActualQuizByIndex(idx) {
 
   printWindow.document.write(
     '<!DOCTYPE html>' +
-    '<html><head><meta charset="UTF-8"><title>' + escapePrintHtml(quiz.title) + ' - AK Learning Point</title>' +
+    '<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">' +
+    '<title>' + escapePrintHtml(quiz.title) + ' - AK Learning Point</title>' +
     '<style>' +
-      '@page { size: A4 portrait; margin: 8mm; }' +
+      '@page { size: A4 portrait; margin: 7mm; }' +
       '* { box-sizing: border-box; }' +
-      'body { font-family: "Segoe UI", Arial, sans-serif; color: #000; margin: 0; padding: 0; font-size: 11px; line-height: 1.3; }' +
-      '.eco-sheet { border: 2px solid #000; padding: 10px 12px; }' +
-      '.eco-header { text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 6px; margin-bottom: 6px; }' +
-      '.eco-header h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: 0.5px; text-transform: uppercase; }' +
-      '.eco-header .sub { font-size: 10.5px; font-weight: 700; margin-top: 2px; }' +
-      '.eco-topic-pill { display: inline-block; border: 1px solid #000; padding: 2px 12px; border-radius: 10px; font-weight: 800; font-size: 11px; margin-top: 4px; }' +
-      '.eco-meta { display: flex; justify-content: space-between; font-weight: 700; font-size: 10.5px; border-bottom: 1px solid #000; padding-bottom: 4px; margin-bottom: 6px; }' +
-      '.eco-stu-row { display: flex; justify-content: space-between; font-size: 10.5px; border-bottom: 1px dashed #666; padding-bottom: 5px; margin-bottom: 8px; }' +
-      '.eco-two-col { column-count: 2; column-gap: 16px; column-rule: 1px solid #999; }' +
-      '.eco-q-block { break-inside: avoid; page-break-inside: avoid; margin-bottom: 7px; padding-bottom: 4px; border-bottom: 0.5px dotted #ccc; }' +
-      '.eco-q-text { font-size: 11px; margin-bottom: 3px; }' +
-      '.eco-opts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; padding-left: 10px; font-size: 10.5px; }' +
-      '.eco-opt { display: block; }' +
-      '.eco-ans-box { margin-top: 10px; border: 1.5px solid #000; padding: 6px 8px; background: #f8fafc; break-inside: avoid; }' +
-      '.eco-ans-title { font-weight: 900; font-size: 10.5px; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 4px; text-transform: uppercase; }' +
-      '.eco-ans-grid { font-size: 10px; line-height: 1.45; }' +
+      'body { font-family: "Segoe UI", Arial, sans-serif; color: #000; margin: 0; padding: 6px; font-size: 10.5px; line-height: 1.28; background: #fff; }' +
+      '.eco-sheet { width: 100%; border: 2px solid #000; padding: 8px 10px; }' +
+      '.eco-header { text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 5px; margin-bottom: 5px; }' +
+      '.eco-header h1 { margin: 0; font-size: 17px; font-weight: 900; letter-spacing: 0.4px; text-transform: uppercase; }' +
+      '.eco-header .sub { font-size: 10px; font-weight: 700; margin-top: 2px; }' +
+      '.eco-topic-pill { display: inline-block; border: 1px solid #000; padding: 2px 10px; border-radius: 10px; font-weight: 800; font-size: 10.5px; margin-top: 3px; }' +
+      '.eco-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; font-weight: 700; font-size: 10px; border-bottom: 1px solid #000; padding-bottom: 4px; margin-bottom: 5px; }' +
+      '.eco-stu-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 10px; border-bottom: 1px dashed #666; padding-bottom: 4px; margin-bottom: 7px; }' +
+      '.eco-two-col { column-count: 2; column-gap: 14px; column-rule: 1px solid #888; width: 100%; }' +
+      '.eco-q-block { break-inside: avoid; page-break-inside: avoid; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 0.5px dotted #ccc; word-wrap: break-word; }' +
+      '.eco-q-text { font-size: 10.5px; margin-bottom: 2px; }' +
+      '.eco-opts-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 6px; padding-left: 8px; font-size: 10px; }' +
+      '.eco-opt { word-wrap: break-word; overflow-wrap: break-word; }' +
+      '.answer-key-page { page-break-before: always; break-before: page; width: 100%; border: 2px solid #000; padding: 12px 14px; margin-top: 14px; }' +
+      '.ans-grid-5col { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }' +
+      '.ans-cell { border: 1px solid #000; padding: 5px 6px; text-align: center; font-size: 11px; border-radius: 4px; background: #f8fafc; }' +
+      '@media print { body { padding: 0; } .answer-key-page { margin-top: 0; } }' +
     '</style></head><body>' +
     '<div class="eco-sheet">' +
       '<div class="eco-header">' +
@@ -848,14 +889,14 @@ function printActualQuizByIndex(idx) {
         '<span>Questions: ' + totalQ + ' | Time: ' + durationLabel + '</span>' +
       '</div>' +
       '<div class="eco-stu-row">' +
-        '<span><b>Student Name:</b> ________________________</span>' +
-        '<span><b>Roll / Mobile:</b> _________________</span>' +
+        '<span><b>Student Name:</b> ______________________</span>' +
+        '<span><b>Roll / Mobile:</b> _______________</span>' +
         '<span><b>Date:</b> ___/___/2026</span>' +
       '</div>' +
       '<div class="eco-two-col">' + questionsHtml + '</div>' +
-      answerKeySectionHtml +
     '</div>' +
-    '<script>window.onload = function() { setTimeout(function(){ window.print(); }, 200); };<\/script>' +
+    separateAnswerPageHtml +
+    '<script>window.onload = function() { setTimeout(function(){ window.print(); }, 250); };<\/script>' +
     '</body></html>'
   );
   printWindow.document.close();
