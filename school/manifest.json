@@ -1,7 +1,7 @@
 {
   "name": "Assent Public School",
   "short_name": "Assent School",
-  "description": "Assent Public School, Singhia Khurd, Samastipur - Student & Parent Portal, Admit Card, Marksheet, Attendance & Teacher Desk.",
+  "description": "Assent Public School, Singhiya Khurd, Samastipur - Student Portal, Admit Card, Marksheet, Attendance & Teacher Desk.",
   "start_url": "./index.html?mode=app",
   "scope": "./",
   "display": "standalone",
@@ -10,16 +10,16 @@
   "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "../assets/icon-192.png",
+      "src": "assets/aps-logo.jpg",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/jpeg",
+      "purpose": "any"
     },
     {
-      "src": "../assets/icon-512.png",
+      "src": "assets/aps-logo.jpg",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }
