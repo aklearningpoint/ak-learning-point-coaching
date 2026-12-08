@@ -1,5 +1,5 @@
 // =========================================================================
-// ASSENT PUBLIC SCHOOL - 100% FIREBASE FIRESTORE & ADMIN-CONTROLLED AUTH
+// ASSENT PUBLIC SCHOOL - 100% FIREBASE FIRESTORE, AUTO LOCAL-TO-CLOUD SYNC & AUTH
 // File: school/js/school-db.js (Connected to ak-learning-point-coaching)
 // =========================================================================
 
@@ -14,9 +14,9 @@
     measurementId: "G-KTQ1C55LRM"
   };
 
-  // SOLE SUPER ADMIN (OWNER) WHITELIST
   var SUPER_ADMIN_EMAILS = [
-    "aklearningpoint@gmail.com"
+    "aklearningpoint@gmail.com",
+    "ak415958@gmail.com"
   ];
 
   var db = null;
@@ -113,6 +113,95 @@
     compressImageFile: compressImageFile,
 
     // ---------------------------------------------------------
+    // 0. ONE-SHOT LOCAL STORAGE TO FIRESTORE MIGRATOR
+    // ---------------------------------------------------------
+    pushAllLocalDataToFirestore: async function(showAlert) {
+      if (!db) {
+        if (showAlert) alert("Firebase Firestore connected nahi hai!");
+        return { ok: false, msg: "No Firestore" };
+      }
+
+      var counts = { students: 0, marks: 0, teachers: 0, videos: 0, config: 0 };
+
+      try {
+        // 1. Transfer Students -> school_students
+        var localStudents = getLocalJSON("ak_school_students", []);
+        for (var i = 0; i < localStudents.length; i++) {
+          var stu = localStudents[i];
+          if (!stu) continue;
+          var cls = stu.className || stu.class || "Unknown";
+          var roll = parseInt(stu.rollNo || stu.roll, 10) || (i + 1);
+          var sDocId = (stu.id && String(stu.id).indexOf("_roll_") !== -1) ? stu.id : makeStudentDocId(cls, roll);
+          stu.id = sDocId;
+          stu.className = cls;
+          stu.rollNo = roll;
+          await db.collection("school_students").doc(sDocId).set(stu, { merge: true });
+          counts.students++;
+        }
+
+        // 2. Transfer Marks -> school_marks
+        var localMarks = getLocalJSON("ak_school_marks", []);
+        for (var j = 0; j < localMarks.length; j++) {
+          var m = localMarks[j];
+          if (!m) continue;
+          var mCls = normalizeClassKey(m.className || m.class || "cls");
+          var mTerm = normalizeClassKey(m.term || "term");
+          var mRoll = parseInt(m.rollNo || m.roll, 10) || (j + 1);
+          var mDocId = m.id ? String(m.id) : (mCls + "_" + mTerm + "_roll_" + mRoll);
+          m.id = mDocId;
+          await db.collection("school_marks").doc(mDocId).set(m, { merge: true });
+          counts.marks++;
+        }
+
+        // 3. Transfer Teachers -> school_teachers
+        var localTeachers = getLocalJSON("ak_school_teachers", []);
+        for (var k = 0; k < localTeachers.length; k++) {
+          var t = localTeachers[k];
+          if (!t) continue;
+          var tDocId = t.id ? String(t.id) : ("teacher_" + (k + 1) + "_" + normalizeClassKey(t.name || "staff"));
+          t.id = tDocId;
+          await db.collection("school_teachers").doc(tDocId).set(t, { merge: true });
+          counts.teachers++;
+        }
+
+        // 4. Transfer Videos -> school_videos
+        var localVideos = getLocalJSON("ak_school_videos", []);
+        for (var v = 0; v < localVideos.length; v++) {
+          var vid = localVideos[v];
+          if (!vid) continue;
+          var vDocId = vid.id ? String(vid.id) : ("video_" + (v + 1));
+          vid.id = vDocId;
+          await db.collection("school_videos").doc(vDocId).set(vid, { merge: true });
+          counts.videos++;
+        }
+
+        // 5. Transfer Exam Planner & Marquee -> school_config/exam_notice
+        var localExamNotice = getLocalJSON("aps_official_exam_notice", null);
+        var localMarquee = localStorage.getItem("ak_school_notice_marquee") || "";
+        if (localExamNotice || localMarquee) {
+          var cfgPayload = { updatedAt: Date.now() };
+          if (localExamNotice) cfgPayload.noticeData = localExamNotice;
+          if (localMarquee) cfgPayload.marqueeText = localMarquee;
+          await db.collection("school_config").doc("exam_notice").set(cfgPayload, { merge: true });
+          counts.config = 1;
+        }
+
+        var summary = "Cloud Sync Complete!\n" +
+          "• Students: " + counts.students + "\n" +
+          "• Marks Records: " + counts.marks + "\n" +
+          "• Teachers: " + counts.teachers + "\n" +
+          "• Videos: " + counts.videos + "\n" +
+          "• Exam Planner/Notice: " + (counts.config ? "Synced" : "None");
+
+        if (showAlert) alert(summary);
+        return { ok: true, counts: counts, msg: summary };
+      } catch (err) {
+        if (showAlert) alert("Firestore Sync Error (Rules check karein): " + err.message);
+        return { ok: false, msg: err.message };
+      }
+    },
+
+    // ---------------------------------------------------------
     // 1. ADMIN-CONTROLLED GMAIL LOGIN & PROFILE MAPPING
     // ---------------------------------------------------------
     loginTeacherWithGmail: async function(requestedPortal) {
@@ -136,7 +225,6 @@
           } catch (e) {}
         }
 
-        // Check if Sole Super Admin (Ankur Kumar)
         var isSuperAdmin = (SUPER_ADMIN_EMAILS.indexOf(email) !== -1);
         if (isSuperAdmin) {
           var existingAdmin = allTeachers.find(function(t) {
@@ -175,12 +263,10 @@
           return { ok: true, session: adminSess };
         }
 
-        // 1. Match by Gmail first
         var matchedTeacher = allTeachers.find(function(t) {
           return String(t.email || "").toLowerCase().trim() === email;
         });
 
-        // 2. If Admin pre-created their profile by Name (without Gmail), link their Gmail automatically if status is APPROVED
         if (!matchedTeacher && user.displayName) {
           var loginNameNorm = String(user.displayName).toLowerCase().replace(/[^a-z0-9]/g, "");
           var preCreatedByName = allTeachers.find(function(t) {
@@ -195,7 +281,6 @@
           }
         }
 
-        // 3. If not found, submit Pending Request so Admin can assign their pre-created profile or approve them
         if (!matchedTeacher) {
           var pendingReq = {
             id: cleanDocId,
@@ -369,6 +454,9 @@
     syncFromCloud: async function() {
       if (!db) return this.getStudents();
 
+      // First push any localStorage data up to Firestore so nothing is lost
+      await this.pushAllLocalDataToFirestore(false);
+
       try {
         var snap = await db.collection("school_students").get();
         var sList = [];
@@ -379,21 +467,21 @@
         sList.sort(function(a, b) {
           return (parseInt(a.rollNo || a.roll, 10) || 0) - (parseInt(b.rollNo || b.roll, 10) || 0);
         });
-        setLocalJSON("ak_school_students", sList);
+        if (sList.length > 0) setLocalJSON("ak_school_students", sList);
       } catch (err) {}
 
       try {
         var mSnap = await db.collection("school_marks").get();
         var mList = [];
         mSnap.forEach(function(doc) { mList.push(doc.data()); });
-        setLocalJSON("ak_school_marks", mList);
+        if (mList.length > 0) setLocalJSON("ak_school_marks", mList);
       } catch (err) {}
 
       try {
         var tSnap = await db.collection("school_teachers").get();
         var tList = [];
         tSnap.forEach(function(doc) { tList.push(doc.data()); });
-        setLocalJSON("ak_school_teachers", tList);
+        if (tList.length > 0) setLocalJSON("ak_school_teachers", tList);
       } catch (err) {}
 
       try {
