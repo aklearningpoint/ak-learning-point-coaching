@@ -239,15 +239,15 @@
     .math-vsum-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       margin: 4px 0 6px 4px;
       justify-content: flex-start;
     }
     .math-vsum-card {
       border: 1.2px solid #000000;
       border-radius: 5px;
-      padding: 5px 10px;
-      min-width: 104px;
+      padding: 5px 9px;
+      min-width: 105px;
       background: #ffffff;
       font-family: 'Courier New', Courier, monospace;
       font-weight: 800;
@@ -463,8 +463,8 @@
             <option value="Nur & Play">Nur & Play</option>
             <option value="LKG">LKG</option>
             <option value="UKG">UKG</option>
-            <option value="Class 1">Class 1</option>
-            <option value="Class 2" selected>Class 2</option>
+            <option value="Class 1" selected>Class 1</option>
+            <option value="Class 2">Class 2</option>
             <option value="Class 3">Class 3</option>
             <option value="Class 4">Class 4</option>
             <option value="Class 5">Class 5</option>
@@ -472,7 +472,7 @@
         </div>
         <div>
           <label style="font-size:12px; font-weight:700;">Subject:</label>
-          <input type="text" id="qpSubject" class="input-ctrl" value="English" oninput="renderEcoPaper()">
+          <input type="text" id="qpSubject" class="input-ctrl" value="Math" oninput="renderEcoPaper()">
         </div>
         <div>
           <label style="font-size:12px; font-weight:700;">Full Marks:</label>
@@ -503,6 +503,7 @@
         </label>
         <button type="button" class="btn-preset" style="background:#dcfce7; border-color:#16a34a; color:#15803d;" onclick="autoDistributeMarks()"><i class="fa fa-calculator"></i> Auto-Distribute Marks</button>
         <button type="button" class="btn-preset" style="background:#fee2e2; border-color:#fecaca; color:#b91c1c;" onclick="clearAllSectionMarks()"><i class="fa fa-eraser"></i> Clear Marks</button>
+        <button type="button" class="btn-preset" style="background:#e2e8f0; border-color:#94a3b8; color:#0f172a;" onclick="clearQuestionBox()"><i class="fa fa-trash"></i> Clear Text</button>
       </div>
 
       <!-- Drawing Image Upload & Built-in Shapes Strip -->
@@ -521,7 +522,7 @@
         </div>
       </div>
 
-      <!-- Raw Question Text Input -->
+      <!-- Raw Question Text Input (Starts Blank) -->
       <textarea id="qpRawInput" class="qp-textarea" oninput="renderEcoPaper()" placeholder="Paste your questions here..."></textarea>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;">
@@ -621,6 +622,11 @@
       "2) Draw any two fruits (Apple, Banana) in the space below and colour them:-"
     ].join("\n");
 
+    function clearQuestionBox() {
+      document.getElementById("qpRawInput").value = "";
+      renderEcoPaper(true);
+    }
+
     // ---------------------------------------------------------
     // SAVE TO ORGANISED SESSION -> TERM -> CLASS FOLDER
     // ---------------------------------------------------------
@@ -704,7 +710,7 @@
 
       document.getElementById("qpSession").value = paper.session || "2026-27";
       document.getElementById("qpTerm").value = paper.term || "Term-II";
-      document.getElementById("qpClass").value = paper.className || "Class 2";
+      document.getElementById("qpClass").value = paper.className || "Class 1";
       document.getElementById("qpSubject").value = paper.subject || "";
       document.getElementById("qpMarks").value = paper.marks || "100";
       document.getElementById("qpTime").value = paper.time || "2 Hours";
@@ -727,7 +733,7 @@
       uploadedDrawingDataUrl = "";
       activeBuiltInSvg = "";
       activeBuiltInKey = "";
-      document.getElementById("qpClass").value = "Class 1";
+      document.getElementById("qpClass").value = "Class 2";
       document.getElementById("qpSubject").value = "English";
       document.getElementById("qpMarks").value = "100";
       document.getElementById("qpLayoutMode").value = "2col";
@@ -932,24 +938,48 @@
     // MATH RENDERER 2: Side-by-Side Vertical ₹ & P Addition / Subtraction Cards
     function renderMathVerticalSums(rawItems) {
       var blocks = [];
-      var cur = null;
+      var headerLine = "";
+      var numRows = [];
 
       rawItems.forEach(function(line) {
         var trimmed = line.trim();
-        if (!trimmed) return;
-        // Multi-column horizontal line like "(a) ₹ P   (b) ₹ P   (c) ₹ P"
-        if (/\([a-z]\)/i.test(trimmed) && (trimmed.match(/\([a-z]\)/gi) || []).length > 1) {
-          var cols = trimmed.split(/\s{3,}/);
-          cols.forEach(function(colTxt, idx) {
-            if (!blocks[idx]) blocks[idx] = [];
-            blocks[idx].push(colTxt);
-          });
-        } else if (blocks.length > 1 && !/^\([a-z]\)/i.test(trimmed)) {
-          var cols2 = trimmed.split(/\s{3,}/);
-          cols2.forEach(function(colTxt, idx) {
-            if (blocks[idx]) blocks[idx].push(colTxt);
-          });
+        if (!trimmed || /^[-_=]{4,}$/.test(trimmed)) return;
+        if (/₹/.test(trimmed) && /\bP\b/.test(trimmed)) {
+          headerLine = trimmed;
         } else {
+          numRows.push(line);
+        }
+      });
+
+      // Case 1: Multi-column pasted header like "(a)   ₹    P          (b)   ₹    P          (c)   ₹    P"
+      if (headerLine && (headerLine.match(/\([a-z]\)/gi) || []).length > 1) {
+        var regex = /\([a-z]\)/gi;
+        var match;
+        var starts = [];
+        while ((match = regex.exec(headerLine)) !== null) {
+          starts.push(match.index);
+        }
+
+        starts.forEach(function(startIdx, idx) {
+          var endIdx = (idx + 1 < starts.length) ? starts[idx + 1] : headerLine.length;
+          var labelChunk = headerLine.slice(startIdx, endIdx).trim();
+          var cardLines = [labelChunk];
+
+          numRows.forEach(function(rLine) {
+            var sliceStart = Math.max(0, startIdx - 3);
+            var sliceEnd = (idx + 1 < starts.length) ? Math.max(sliceStart, starts[idx + 1] - 3) : rLine.length;
+            var chunk = rLine.slice(sliceStart, sliceEnd).trim();
+            if (chunk) cardLines.push(chunk);
+          });
+
+          blocks.push(cardLines);
+        });
+      } else {
+        // Case 2: Stacked blocks one below another
+        var cur = null;
+        rawItems.forEach(function(line) {
+          var trimmed = line.trim();
+          if (!trimmed || /^[-_=]{4,}$/.test(trimmed)) return;
           if (/^\([a-z]\)/i.test(trimmed)) {
             if (cur) blocks.push(cur);
             cur = [trimmed];
@@ -957,15 +987,24 @@
             if (!cur) cur = [];
             cur.push(trimmed);
           }
-        }
-      });
-      if (cur) blocks.push(cur);
+        });
+        if (cur) blocks.push(cur);
+      }
 
       return '<div class="math-vsum-row">' +
         blocks.map(function(blk) {
           var inner = blk.map(function(bLine, i) {
-            if (/^[-_=]{4,}$/.test(bLine.trim())) return "";
-            return '<div class="' + (i === 0 ? 'math-vsum-label' : 'math-vsum-line') + '">' + bLine + '</div>';
+            var formatted = bLine;
+            if (i > 0) {
+              var m = bLine.match(/^([+\-×÷]?)\s*(\d+)\s+(\d+)$/);
+              if (m) {
+                var sign = m[1] ? (m[1] + " ") : "  ";
+                var rs = m[2].padStart(2, " ");
+                var ps = m[3].padStart(2, "0");
+                formatted = "   " + sign + rs + "    " + ps;
+              }
+            }
+            return '<div class="' + (i === 0 ? 'math-vsum-label' : 'math-vsum-line') + '">' + formatted + '</div>';
           }).join("");
           return '<div class="math-vsum-card">' + inner + '<div class="math-vsum-ans-box"></div></div>';
         }).join("") +
@@ -1007,22 +1046,17 @@
           return '<div class="eco-item-line">' + it + '</div>';
         }).join("");
       } else if (isPipeGrid) {
-        // MATH: Multiplication Table Box Grid
         bodyHtml = renderMathPipeGrid(trimmedItems);
       } else if (isVerticalMoney) {
-        // MATH: Side-by-Side Vertical ₹ & P Sums
         bodyHtml = renderMathVerticalSums(sec.rawItems || sec.items);
       } else if (isGreatestSmallest) {
-        // MATH: Greatest & Smallest Digits Table
         bodyHtml = renderMathGreatestSmallestTable(trimmedItems);
       } else if (isNumberStripSection) {
-        // MATH: Odd / Even / Ascending Order Number Strip + Optional Full Ans Line
         bodyHtml = '<div class="qp-num-strip">' + trimmedItems[0] + '</div>';
         if (trimmedItems[1] && /^ans\s*[:\-]/i.test(trimmedItems[1])) {
           bodyHtml += '<div style="display:flex; align-items:flex-end; gap:6px; padding:2px 6px 4px 6px;"><b>Ans:</b><span class="qp-ans-full-line"></span></div>';
         }
       } else if (titleLower.indexOf("match") !== -1) {
-        // BORDERLESS CLEAN MATCH THE FOLLOWING (NO TABLE LINES)
         bodyHtml = '<div class="eco-match-clean-wrap">' +
           '<div class="eco-match-clean-head"><span>Column A</span><span>Column B</span></div>' +
           trimmedItems.map(function(row, idx) {
@@ -1041,7 +1075,6 @@
           }).join("") +
         '</div>';
       } else {
-        // Expand inline pairs like "(a) 24 ÷ 4 = [   ]      (b) 28 ÷ 4 = [   ]" into neat 2-column sub-grid
         var expandedItems = [];
         trimmedItems.forEach(function(item) {
           if (/^\([a-z0-9]+\)/i.test(item) && /\s{3,}\([a-z0-9]+\)/i.test(item)) {
@@ -1112,7 +1145,6 @@
 
       rawLines.forEach(function(rawLine) {
         var line = rawLine.trim();
-        // Ignore accidental header line like "Class I | Math"
         if (/^class\s+[ivx0-9]+\s*\|/i.test(line)) return;
 
         if (isSectionHeading(line, inMatch)) {
@@ -1143,7 +1175,9 @@
       var marks = marksInputEl.value;
 
       var bodyContainerHtml = "";
-      if (layout === "2col") {
+      if (sections.length === 0) {
+        bodyContainerHtml = '<div style="flex:1; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-family:Arial,sans-serif; font-size:13px;">Paste your questions in the box above to generate the paper preview...</div>';
+      } else if (layout === "2col") {
         var totalLines = sections.reduce(function(acc, s) { return acc + 2 + s.items.length; }, 0);
         var halfLines = Math.ceil(totalLines / 2);
         var running = 0;
@@ -1239,7 +1273,8 @@
     window.addEventListener("DOMContentLoaded", async function() {
       var loadedFromFolder = await loadPaperFromUrlParam();
       if (!loadedFromFolder) {
-        loadSampleClass2English();
+        document.getElementById("qpRawInput").value = "";
+        renderEcoPaper(true);
       }
     });
   </script>
