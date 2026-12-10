@@ -1027,16 +1027,17 @@
       '</table>';
     }
 
-    function renderSectionBlock(sec) {
+        function renderSectionBlock(sec) {
       var titleLower = sec.cleanTitle.toLowerCase();
       var showMarks = document.getElementById("toggleShowMarks").checked;
       var bodyHtml = "";
       var trimmedItems = sec.items.map(function(it) { return it.trim(); });
 
       var hasColorTokens = trimmedItems.some(function(it) { return /^COLOR:/i.test(it); });
-      var isPipeGrid = trimmedItems.length > 0 && trimmedItems.every(function(it) { return it.startsWith("|"); });
-      var isVerticalMoney = trimmedItems.some(function(it) { return /₹/.test(it) && /\bP\b/.test(it); }) ||
-                            trimmedItems.some(function(it) { return /^[-_=]{4,}$/.test(it); });
+      var pipeLines = trimmedItems.filter(function(it) { return it.startsWith("|"); });
+      var nonPipeLines = trimmedItems.filter(function(it) { return !it.startsWith("|"); });
+      var isPipeGrid = pipeLines.length >= 2;
+      var isVerticalMoney = trimmedItems.some(function(it) { return /₹/.test(it) && /\bP\b/.test(it); });
       var isGreatestSmallest = (titleLower.indexOf("greatest") !== -1 && titleLower.indexOf("smallest") !== -1);
       var isNumberStripSection = trimmedItems.length > 0 && trimmedItems.length <= 2 && /^[\d,\s]+$/.test(trimmedItems[0]);
 
@@ -1046,7 +1047,25 @@
           return '<div class="eco-item-line">' + it + '</div>';
         }).join("");
       } else if (isPipeGrid) {
-        bodyHtml = renderMathPipeGrid(trimmedItems);
+        // Render Data Table (Supports both 10-col Class 1 table & variable-col Marks/Data table)
+        var colCount = pipeLines[0].replace(/^\||\|$/g, "").split("|").length;
+        var targetCols = (colCount >= 8) ? 10 : colCount;
+        var rowsHtml = pipeLines.map(function(line, rIdx) {
+          var cells = line.replace(/^\||\|$/g, "").split("|");
+          while (cells.length < targetCols) cells.push("");
+          return "<tr>" + cells.slice(0, targetCols).map(function(c) {
+            var style = (colCount < 8 && rIdx === 0) ? ' style="background:#f1f5f9; width:auto;"' : ' style="width:auto;"';
+            return "<td" + style + ">" + c.trim() + "</td>";
+          }).join("") + "</tr>";
+        }).join("");
+        bodyHtml = '<table class="math-grid-table"><tbody>' + rowsHtml + '</tbody></table>';
+
+        // Also render any follow-up questions below the table (e.g., Find:- (a)... (b)... (c)...)
+        if (nonPipeLines.length > 0) {
+          bodyHtml += nonPipeLines.map(function(np) {
+            return '<div class="eco-item-line">' + formatWritingBlanks(np) + '</div>';
+          }).join("");
+        }
       } else if (isVerticalMoney) {
         bodyHtml = renderMathVerticalSums(sec.rawItems || sec.items);
       } else if (isGreatestSmallest) {
@@ -1126,6 +1145,7 @@
         bodyHtml +
       '</div>';
     }
+
 
     function buildSinglePaperMarkup(skipAutoSum) {
       var session = document.getElementById("qpSession").value;
