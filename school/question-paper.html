@@ -181,7 +181,7 @@
       border-left: 3px solid #000;
       border-bottom: 1px solid #000;
       padding: 2px 6px;
-      margin-bottom: 4px;
+      margin-bottom: 5px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -194,26 +194,139 @@
       color: #000000;
     }
     .eco-item-line {
-      margin-bottom: 3px;
+      margin-bottom: 5px;
       padding-left: 6px;
       word-break: break-word;
     }
     .eco-ans-line {
-      margin-bottom: 5px;
+      margin-bottom: 6px;
       padding-left: 16px;
-      color: #334155;
-      font-size: 12px;
+      color: #000000;
+      font-size: 12.5px;
     }
     .eco-option-line {
-      margin-bottom: 4px;
+      margin-bottom: 5px;
       padding-left: 16px;
       font-size: 12.5px;
     }
     .eco-inline-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 3px 8px;
+      gap: 5px 10px;
       padding-left: 6px;
+    }
+
+    /* MATH SPECIFIC STRUCTURED GRIDS, VERTICAL SUMS & STUDENT WRITING SPACES */
+    .math-grid-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 4px 0 6px 0;
+      table-layout: fixed;
+    }
+    .math-grid-table td {
+      border: 1.5px solid #000000;
+      height: 27px;
+      text-align: center;
+      font-family: Arial, sans-serif;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 2px;
+    }
+    .math-grid-table td:first-child {
+      background: #f1f5f9;
+      width: 34px;
+    }
+    .math-vsum-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 4px 0 6px 4px;
+      justify-content: flex-start;
+    }
+    .math-vsum-card {
+      border: 1.2px solid #000000;
+      border-radius: 5px;
+      padding: 5px 10px;
+      min-width: 104px;
+      background: #ffffff;
+      font-family: 'Courier New', Courier, monospace;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .math-vsum-label {
+      font-weight: 800;
+      margin-bottom: 3px;
+      white-space: pre;
+    }
+    .math-vsum-line {
+      white-space: pre;
+      line-height: 1.4;
+    }
+    .math-vsum-ans-box {
+      margin-top: 4px;
+      border-top: 1.5px solid #000000;
+      border-bottom: 1.5px solid #000000;
+      height: 23px;
+      width: 100%;
+    }
+    .math-gs-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 4px 0 6px 0;
+      font-size: 12.5px;
+    }
+    .math-gs-table th, .math-gs-table td {
+      border: 1.2px solid #000000;
+      padding: 4px 8px;
+    }
+    .math-gs-table th {
+      background: #f1f5f9;
+      font-family: Arial, sans-serif;
+      font-weight: 800;
+      text-align: center;
+    }
+    .math-gs-table td.write-cell {
+      width: 34%;
+      height: 25px;
+    }
+    .qp-write-box {
+      display: inline-block;
+      min-width: 44px;
+      height: 19px;
+      border: 1.3px solid #000000;
+      border-radius: 3px;
+      vertical-align: middle;
+      margin: 0 3px;
+      background: #ffffff;
+    }
+    .qp-write-circle {
+      display: inline-block;
+      width: 17px;
+      height: 17px;
+      border: 1.3px solid #000000;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin: 0 4px;
+    }
+    .qp-write-line {
+      display: inline-block;
+      min-width: 82px;
+      border-bottom: 1.3px solid #000000;
+      height: 15px;
+      vertical-align: baseline;
+      margin: 0 3px;
+    }
+    .qp-ans-full-line {
+      display: inline-block;
+      flex: 1;
+      border-bottom: 1.3px solid #000000;
+      height: 20px;
+    }
+    .qp-num-strip {
+      padding: 4px 6px;
+      font-size: 13.5px;
+      font-weight: 700;
+      word-spacing: 12px;
     }
 
     /* BORDERLESS CLEAN MATCH THE FOLLOWING (NO LINES SO KIDS CAN DRAW MATCHING LINES NEATLY) */
@@ -320,7 +433,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
         <div>
           <h2 style="margin:0; color:#0f172a;"><i class="fa fa-file-signature" style="color:#1e3a8a;"></i> Smart Question Paper & Drawing Builder</h2>
-          <small style="color:#475569;">Save papers by Session, Term & Class • Clean borderless Match the Following • Optional Marking</small>
+          <small style="color:#475569;">Save papers by Session, Term & Class • Structured Math Grids & Vertical Sums • Optional Marking</small>
         </div>
         <a href="teacher-panel.html" class="btn-sm-socket" style="text-decoration:none; padding:6px 12px;"><i class="fa fa-arrow-left"></i> Back to Panel</a>
       </div>
@@ -427,7 +540,7 @@
   <!-- Firebase SDKs & SchoolDB -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/school-db.js?v=11"></script>
+  <script src="js/school-db.js?v=16"></script>
 
   <script>
     var uploadedDrawingDataUrl = "";
@@ -569,7 +682,6 @@
       alert("✅ Saved to Folder: Session " + session + " → " + term + " → " + cls + " (" + subj + ")!\nAap Teacher Panel ke 'Question Papers' tab me saare folders dekh sakte hain.");
     }
 
-    // Check if opened with ?editPaperId=... from Teacher Panel Folder
     async function loadPaperFromUrlParam() {
       var params = new URLSearchParams(window.location.search);
       var editId = params.get("editPaperId");
@@ -718,7 +830,6 @@
       return { cleanTitle: cleanTitle, marksLabel: marksLabel, numericMarks: numericMarks };
     }
 
-    // Optional Auto-Distribute Marks based on number of items inside each section
     function autoDistributeMarks() {
       var totalTarget = parseInt(document.getElementById("qpMarks").value, 10) || 100;
       var raw = document.getElementById("qpRawInput").value;
@@ -729,14 +840,13 @@
 
       lines.forEach(function(l, idx) {
         var t = l.trim();
-        if (!t) return;
+        if (!t || /^class\s+[ivx0-9]+\s*\|/i.test(t)) return;
         if (isSectionHeading(t, inMatch)) {
           current = { lineIdx: idx, count: 0 };
           sectionsMeta.push(current);
           inMatch = (t.toLowerCase().indexOf("match") !== -1);
         } else if (current) {
-          // Count actual questions (skip Ans: and (a)/(b)/(c) option lines)
-          if (!/^ans\s*[:\-]/i.test(t) && !/^\(a\)/i.test(t) && !/^hints?\s*[:\-]/i.test(t)) {
+          if (!/^ans\s*[:\-]/i.test(t) && !/^\(a\)/i.test(t) && !/^hints?\s*[:\-]/i.test(t) && !/^[-_=]{4,}$/.test(t)) {
             current.count += 1;
           }
         }
@@ -763,7 +873,6 @@
       renderEcoPaper(true);
     }
 
-    // Remove all [marks] tags from text cleanly
     function clearAllSectionMarks() {
       var raw = document.getElementById("qpRawInput").value;
       var cleaned = raw.split(/\r?\n/).map(function(l) {
@@ -799,23 +908,124 @@
       '</div>';
     }
 
+    // Format [   ], (   ), and _____ into crisp printable writing boxes/lines
+    function formatWritingBlanks(text) {
+      var out = String(text || "");
+      out = out.replace(/\[\s*\]/g, '<span class="qp-write-box"></span>');
+      out = out.replace(/\(\s+\)/g, '<span class="qp-write-circle"></span>');
+      out = out.replace(/_{4,}/g, '<span class="qp-write-line"></span>');
+      return out;
+    }
+
+    // MATH RENDERER 1: 10-Column Multiplication Table Grid (| 5 |   |   | ...)
+    function renderMathPipeGrid(items) {
+      var rowsHtml = items.map(function(line) {
+        var cells = line.trim().replace(/^\||\|$/g, "").split("|");
+        while (cells.length < 10) cells.push("");
+        return "<tr>" + cells.slice(0, 10).map(function(c) {
+          return "<td>" + c.trim() + "</td>";
+        }).join("") + "</tr>";
+      }).join("");
+      return '<table class="math-grid-table"><tbody>' + rowsHtml + '</tbody></table>';
+    }
+
+    // MATH RENDERER 2: Side-by-Side Vertical ₹ & P Addition / Subtraction Cards
+    function renderMathVerticalSums(rawItems) {
+      var blocks = [];
+      var cur = null;
+
+      rawItems.forEach(function(line) {
+        var trimmed = line.trim();
+        if (!trimmed) return;
+        // Multi-column horizontal line like "(a) ₹ P   (b) ₹ P   (c) ₹ P"
+        if (/\([a-z]\)/i.test(trimmed) && (trimmed.match(/\([a-z]\)/gi) || []).length > 1) {
+          var cols = trimmed.split(/\s{3,}/);
+          cols.forEach(function(colTxt, idx) {
+            if (!blocks[idx]) blocks[idx] = [];
+            blocks[idx].push(colTxt);
+          });
+        } else if (blocks.length > 1 && !/^\([a-z]\)/i.test(trimmed)) {
+          var cols2 = trimmed.split(/\s{3,}/);
+          cols2.forEach(function(colTxt, idx) {
+            if (blocks[idx]) blocks[idx].push(colTxt);
+          });
+        } else {
+          if (/^\([a-z]\)/i.test(trimmed)) {
+            if (cur) blocks.push(cur);
+            cur = [trimmed];
+          } else {
+            if (!cur) cur = [];
+            cur.push(trimmed);
+          }
+        }
+      });
+      if (cur) blocks.push(cur);
+
+      return '<div class="math-vsum-row">' +
+        blocks.map(function(blk) {
+          var inner = blk.map(function(bLine, i) {
+            if (/^[-_=]{4,}$/.test(bLine.trim())) return "";
+            return '<div class="' + (i === 0 ? 'math-vsum-label' : 'math-vsum-line') + '">' + bLine + '</div>';
+          }).join("");
+          return '<div class="math-vsum-card">' + inner + '<div class="math-vsum-ans-box"></div></div>';
+        }).join("") +
+      '</div>';
+    }
+
+    // MATH RENDERER 3: Greatest & Smallest 3-Column Table
+    function renderMathGreatestSmallestTable(items) {
+      var rowsHtml = items.map(function(line) {
+        var t = line.trim();
+        if (/greatest/i.test(t) && /smallest/i.test(t) && !/^\([a-z]\)/i.test(t)) return "";
+        var cleanDigits = t.replace(/_{2,}/g, "").replace(/greatest|smallest|[:\->]/gi, "").trim();
+        if (!cleanDigits) return "";
+        return '<tr><td><b>' + cleanDigits + '</b></td><td class="write-cell"></td><td class="write-cell"></td></tr>';
+      }).join("");
+
+      return '<table class="math-gs-table">' +
+        '<thead><tr><th>Digits</th><th>Greatest</th><th>Smallest</th></tr></thead>' +
+        '<tbody>' + rowsHtml + '</tbody>' +
+      '</table>';
+    }
+
     function renderSectionBlock(sec) {
       var titleLower = sec.cleanTitle.toLowerCase();
       var showMarks = document.getElementById("toggleShowMarks").checked;
       var bodyHtml = "";
+      var trimmedItems = sec.items.map(function(it) { return it.trim(); });
 
-      var hasColorTokens = sec.items.some(function(it) { return /^COLOR:/i.test(it); });
+      var hasColorTokens = trimmedItems.some(function(it) { return /^COLOR:/i.test(it); });
+      var isPipeGrid = trimmedItems.length > 0 && trimmedItems.every(function(it) { return it.startsWith("|"); });
+      var isVerticalMoney = trimmedItems.some(function(it) { return /₹/.test(it) && /\bP\b/.test(it); }) ||
+                            trimmedItems.some(function(it) { return /^[-_=]{4,}$/.test(it); });
+      var isGreatestSmallest = (titleLower.indexOf("greatest") !== -1 && titleLower.indexOf("smallest") !== -1);
+      var isNumberStripSection = trimmedItems.length > 0 && trimmedItems.length <= 2 && /^[\d,\s]+$/.test(trimmedItems[0]);
 
       if (hasColorTokens) {
-        bodyHtml = sec.items.map(function(it) {
+        bodyHtml = trimmedItems.map(function(it) {
           if (/^COLOR:/i.test(it)) return renderHollowColorLine(it);
           return '<div class="eco-item-line">' + it + '</div>';
         }).join("");
+      } else if (isPipeGrid) {
+        // MATH: Multiplication Table Box Grid
+        bodyHtml = renderMathPipeGrid(trimmedItems);
+      } else if (isVerticalMoney) {
+        // MATH: Side-by-Side Vertical ₹ & P Sums
+        bodyHtml = renderMathVerticalSums(sec.rawItems || sec.items);
+      } else if (isGreatestSmallest) {
+        // MATH: Greatest & Smallest Digits Table
+        bodyHtml = renderMathGreatestSmallestTable(trimmedItems);
+      } else if (isNumberStripSection) {
+        // MATH: Odd / Even / Ascending Order Number Strip + Optional Full Ans Line
+        bodyHtml = '<div class="qp-num-strip">' + trimmedItems[0] + '</div>';
+        if (trimmedItems[1] && /^ans\s*[:\-]/i.test(trimmedItems[1])) {
+          bodyHtml += '<div style="display:flex; align-items:flex-end; gap:6px; padding:2px 6px 4px 6px;"><b>Ans:</b><span class="qp-ans-full-line"></span></div>';
+        }
       } else if (titleLower.indexOf("match") !== -1) {
         // BORDERLESS CLEAN MATCH THE FOLLOWING (NO TABLE LINES)
         bodyHtml = '<div class="eco-match-clean-wrap">' +
           '<div class="eco-match-clean-head"><span>Column A</span><span>Column B</span></div>' +
-          sec.items.map(function(row, idx) {
+          trimmedItems.map(function(row, idx) {
             var pair = splitMatchRow(row, idx);
             return '<div class="eco-match-clean-row">' +
               '<span class="eco-match-col-a">' + pair[0] + '</span>' +
@@ -823,41 +1033,61 @@
             '</div>';
           }).join("") +
         '</div>';
-      } else if (sec.items.length === 1 && sec.items[0].indexOf("|") !== -1) {
-        var words = sec.items[0].split("|").map(function(w) { return w.trim(); }).filter(Boolean);
+      } else if (trimmedItems.length === 1 && trimmedItems[0].indexOf("|") !== -1) {
+        var words = trimmedItems[0].split("|").map(function(w) { return w.trim(); }).filter(Boolean);
         bodyHtml = '<div class="eco-inline-grid">' +
           words.map(function(w, i) {
             return '<div>(' + (i + 1) + ') ' + w + ' = ________</div>';
           }).join("") +
         '</div>';
       } else {
+        // Expand inline pairs like "(a) 24 ÷ 4 = [   ]      (b) 28 ÷ 4 = [   ]" into neat 2-column sub-grid
+        var expandedItems = [];
+        trimmedItems.forEach(function(item) {
+          if (/^\([a-z0-9]+\)/i.test(item) && /\s{3,}\([a-z0-9]+\)/i.test(item)) {
+            item.split(/\s{3,}(?=\([a-z0-9]+\))/i).forEach(function(p) {
+              expandedItems.push(p.trim());
+            });
+          } else {
+            expandedItems.push(item);
+          }
+        });
+
+        var allShortInline = expandedItems.length >= 2 && expandedItems.every(function(it) {
+          return /^\([a-z0-9]+\)/i.test(it) && it.length <= 36;
+        });
+
         var autoIdx = 1;
-        bodyHtml = sec.items.map(function(item) {
+        var innerHtml = expandedItems.map(function(item) {
           if (/^hints?\s*[:\-]/i.test(item)) {
             return '<div class="eco-item-line" style="font-style:italic; font-size:12px; margin-bottom:4px;"><b>' + item + '</b></div>';
           }
           if (/^ans\s*[:\-]/i.test(item)) {
-            return '<div class="eco-ans-line">' + item + '</div>';
+            return '<div class="eco-ans-line" style="display:flex; align-items:flex-end; gap:6px;"><span>Ans:</span><span class="qp-ans-full-line"></span></div>';
           }
-          if (/^\(a\)/i.test(item)) {
-            return '<div class="eco-option-line">' + item + '</div>';
+          if (/^\(a\)/i.test(item) && !allShortInline) {
+            return '<div class="eco-option-line">' + formatWritingBlanks(item) + '</div>';
           }
           if (hasExistingSubPrefix(item)) {
             var tfSuffix = ((titleLower.indexOf("true") !== -1 || titleLower.indexOf("false") !== -1) && item.indexOf("[") === -1)
               ? ' <b>[ &nbsp;&nbsp; ]</b>' : '';
-            return '<div class="eco-item-line">' + item + tfSuffix + '</div>';
+            return '<div class="eco-item-line">' + formatWritingBlanks(item) + tfSuffix + '</div>';
           }
           var prefix = "(" + autoIdx + ") ";
           autoIdx++;
           var tfTag = ((titleLower.indexOf("true") !== -1 || titleLower.indexOf("false") !== -1) && item.indexOf("[") === -1)
             ? ' <b>[ &nbsp;&nbsp; ]</b>' : '';
-          return '<div class="eco-item-line">' + prefix + item + tfTag + '</div>';
+          return '<div class="eco-item-line">' + prefix + formatWritingBlanks(item) + tfTag + '</div>';
         }).join("");
+
+        bodyHtml = allShortInline
+          ? '<div class="eco-inline-grid">' + innerHtml + '</div>'
+          : innerHtml;
       }
 
       return '<div class="eco-section-block">' +
         '<div class="eco-sec-title">' +
-          '<span>' + sec.cleanTitle + '</span>' +
+          '<span>' + formatWritingBlanks(sec.cleanTitle) + '</span>' +
           (showMarks && sec.marksLabel ? '<span class="sec-marks-badge">' + sec.marksLabel + '</span>' : '') +
         '</div>' +
         bodyHtml +
@@ -874,13 +1104,17 @@
       var showMarks = document.getElementById("toggleShowMarks").checked;
       var raw = document.getElementById("qpRawInput").value;
 
-      var lines = raw.split(/\r?\n/).map(function(l) { return l.trim(); }).filter(Boolean);
+      var rawLines = raw.split(/\r?\n/).filter(function(l) { return l.trim().length > 0; });
       var sections = [];
       var currentSec = null;
       var autoSumTotal = 0;
       var inMatch = false;
 
-      lines.forEach(function(line) {
+      rawLines.forEach(function(rawLine) {
+        var line = rawLine.trim();
+        // Ignore accidental header line like "Class I | Math"
+        if (/^class\s+[ivx0-9]+\s*\|/i.test(line)) return;
+
         if (isSectionHeading(line, inMatch)) {
           var parsed = extractHeadingMarks(line);
           autoSumTotal += parsed.numericMarks;
@@ -888,15 +1122,17 @@
           currentSec = {
             cleanTitle: parsed.cleanTitle,
             marksLabel: parsed.marksLabel,
-            items: []
+            items: [],
+            rawItems: []
           };
           sections.push(currentSec);
         } else {
           if (!currentSec) {
-            currentSec = { cleanTitle: "1) Answer the following:-", marksLabel: "", items: [] };
+            currentSec = { cleanTitle: "1) Answer the following:-", marksLabel: "", items: [], rawItems: [] };
             sections.push(currentSec);
           }
           currentSec.items.push(line);
+          currentSec.rawItems.push(rawLine.replace(/\s+$/, ""));
         }
       });
 
