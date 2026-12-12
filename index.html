@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -10,21 +10,131 @@
   <meta name="theme-color" content="#0f172a">
   
   <!-- Primary SEO Meta Tags -->
-  <meta name="description" content="AK Learning Point Coaching - Online Mock Tests, Daily Quizzes, Study Notes & Student Portal for CBSE & BSEB (Bihar Board) Class 1 to 12 Students.">
+  <meta name="description" content="AK Learning Point Coaching - Online Mock Tests, Weekend Paid Live Classes, Study Notes & Student Portal for CBSE & BSEB (Bihar Board) Class 1 to 12 Students.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://aklearningpoint.github.io/ak-learning-point-coaching/index.html">
 
-  <!-- Open Graph / WhatsApp & Social Sharing Preview -->
+  <!-- Open Graph / Social Sharing Preview -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="AK Learning Point Coaching - Online Test & Study Portal">
-  <meta property="og:description" content="Attempt free chapter-wise online quizzes, download notes, and check your student dashboard for CBSE & Bihar Board (BSEB).">
+  <meta property="og:description" content="Attempt free chapter-wise online quizzes, book weekend live classes, download notes, and access your student dashboard for CBSE & BSEB.">
   <meta property="og:url" content="https://aklearningpoint.github.io/ak-learning-point-coaching/index.html">
   <meta property="og:image" content="https://aklearningpoint.github.io/ak-learning-point-coaching/assets/icon-512.png">
 
-  <link rel="stylesheet" href="style.css?v=3.1">
+  <link rel="stylesheet" href="style.css?v=3.3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    .coaching-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-top: 4px;
+    }
+    @media (min-width: 768px) {
+      .coaching-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 18px;
+      }
+    }
+    .feature-card {
+      background: #ffffff;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1.5px solid #e2e8f0;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      text-align: center;
+    }
+    .feature-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 24px rgba(30, 64, 175, 0.12);
+    }
+    .card-banner-slot {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #eff6ff;
+    }
+    .card-banner-slot img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .card-default-art {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      color: #ffffff;
+    }
+    .card-body-info {
+      padding: 12px 10px 14px 10px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .card-body-info h4 {
+      margin: 0 0 4px 0;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+    .card-body-info p {
+      margin: 0;
+      font-size: 0.74rem;
+      color: #64748b;
+      line-height: 1.35;
+    }
+    .header-signin-pill {
+      background: #ffffff;
+      color: #1e40af;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+    .admin-preview-bar {
+      display: none;
+      background: #f59e0b;
+      color: #0f172a;
+      padding: 8px 14px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 99999;
+    }
+  </style>
 </head>
 <body>
+
+  <!-- Admin Read-Only Student Preview Bar -->
+  <div id="adminPreviewBanner" class="admin-preview-bar">
+    <span id="adminPreviewLabel"><i class="fas fa-eye"></i> Viewing Student Dashboard (Read-Only Mode)</span>
+    <button onclick="exitStudentPreviewMode()" style="background:#0f172a; color:#fff; border:none; padding:4px 10px; border-radius:6px; font-size:0.74rem; font-weight:700; cursor:pointer;">
+      Exit Preview
+    </button>
+  </div>
 
   <!-- Top App Header -->
   <header class="app-header">
@@ -35,13 +145,17 @@
         <small id="headerRoleBadge" style="font-size:0.7rem; color:#fbbf24; font-weight:700; display:none;"></small>
       </div>
     </div>
-    <div class="header-right">
-      <button class="nav-icon-btn" onclick="goHome()" title="Dashboard"><i class="fas fa-home"></i></button>
+    <div class="header-right" style="display:flex; align-items:center; gap:8px;">
+      <button id="headerAuthBtn" class="header-signin-pill" onclick="launchUnifiedPortal()">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:15px; height:15px;">
+        <span id="headerAuthText">Sign In</span>
+      </button>
+      <button class="nav-icon-btn" onclick="goHome()" title="Home"><i class="fas fa-home"></i></button>
       <button class="nav-icon-btn" onclick="toggleDrawer()" title="Menu"><i class="fas fa-bars"></i></button>
     </div>
   </header>
 
-  <!-- Right Drawer Menu (Role-Aware) -->
+  <!-- Right Drawer Menu (Pure Coaching Role-Aware) -->
   <div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()">
     <div class="drawer-content" onclick="event.stopPropagation()">
       <div class="drawer-header">
@@ -50,22 +164,23 @@
       </div>
       <ul class="drawer-menu">
         <li class="drawer-item" onclick="launchUnifiedPortal(); toggleDrawer();"><i class="fas fa-th-large" style="color:#059669;"></i> My Dashboard</li>
+        <li class="drawer-item" onclick="openWeekendClassSection(); toggleDrawer();"><i class="fas fa-video" style="color:#7c3aed;"></i> Weekend Paid Live Class</li>
+        <li class="drawer-item" onclick="openLockedClassesSection(); toggleDrawer();"><i class="fas fa-lock" style="color:#d97706;"></i> My Locked Classes</li>
         <li class="drawer-item" onclick="openStudentAccountModal(); toggleDrawer();"><i class="fas fa-user-graduate" style="color:#0284c7;"></i> Student & Sibling Profiles</li>
         <li class="drawer-item staff-only-item" style="display:none;" onclick="openTeacherPortal()"><i class="fas fa-chalkboard-teacher" style="color:#7c3aed;"></i> Faculty Panel</li>
         <li class="drawer-item admin-only-item" style="display:none;" onclick="openAdminPortal()"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Admin Control Panel</li>
         <li class="drawer-item staff-only-item" style="display:none;" onclick="openOmrPrintModal()"><i class="fas fa-dot-circle" style="color:#d97706;"></i> Print OMR Sheet (Staff)</li>
-        <li class="drawer-item" onclick="window.location.href='school/index.html'"><i class="fas fa-school" style="color:#d4af37;"></i> Assent Public School Portal</li>
         <li class="drawer-item" onclick="triggerSmartShare()"><i class="fab fa-whatsapp" style="color:#25d366;"></i> Share App</li>
         <li class="drawer-item" id="drawerLogoutItem" style="display:none; color:#dc2626;" onclick="handleAppSignOut()"><i class="fas fa-sign-out-alt"></i> Sign Out</li>
       </ul>
     </div>
   </div>
 
-  <!-- Clean Home / Login View (Shown only when logged out or while loading) -->
-  <main class="main-container" id="homeView" style="padding: 18px 14px 70px 14px; max-width: 480px; margin: 0 auto; min-height: calc(100vh - 110px); display: flex; flex-direction: column; justify-content: center; gap: 16px;">
+  <!-- Feature-First Pure Coaching Home View -->
+  <main class="main-container" id="homeView" style="padding: 16px 14px 80px 14px; max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;">
 
     <!-- 1. TODAY'S FEATURED QUIZ CARD -->
-    <div id="dynamicQuizAdBanner" style="background: linear-gradient(135deg, #0f172a, #1e1b4b); color: white; border-radius: 18px; padding: 18px 16px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22); text-align: center;">
+    <div id="dynamicQuizAdBanner" style="background: linear-gradient(135deg, #0f172a, #1e1b4b); color: white; border-radius: 18px; padding: 18px 16px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22); text-align: center; max-width: 540px; width: 100%; margin: 0 auto;">
       <div style="display: flex; align-items: center; justify-content: center; gap: 6px; color: #fbbf24; font-weight: 700; font-size: 0.92rem; margin-bottom: 4px;">
         <i class="fas fa-bullseye"></i>
         <span id="quizAdHeader">Today's Featured Quiz</span>
@@ -76,25 +191,90 @@
       </button>
     </div>
 
-    <!-- 2. CLEAN SIGN-IN CARD -->
-    <div id="unifiedAuthCard" style="background: white; border-radius: 20px; padding: 24px 18px; border: 1.5px solid #e2e8f0; border-top: 5px solid #1e40af; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.07); text-align: center;">
-      <img src="./assets/icon-192.png" alt="Logo" style="width: 64px; height: 64px; border-radius: 50%; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
-      <h3 id="unifiedCardTitle" style="margin: 0 0 6px 0; color: #0f172a; font-size: 1.25rem; font-weight: 800;">AK Learning Point Coaching</h3>
-      <p id="unifiedCardDesc" style="margin: 0 0 18px 0; color: #475569; font-size: 0.85rem; line-height: 1.45;">
-        Apne Gmail se sign in karein — aapka personal Dashboard automatic open hoga.
-      </p>
-      <button id="unifiedLoginBtn" onclick="launchUnifiedPortal()" style="width: 100%; background: #1e40af; color: #ffffff; border: none; padding: 13px 16px; border-radius: 12px; font-weight: 800; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 14px rgba(30, 64, 175, 0.3);">
-        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width: 20px; height: 20px; background: white; border-radius: 50%; padding: 2px;">
-        <span>Continue with Google (Gmail)</span>
-      </button>
-      <div style="margin-top: 14px;">
-        <button onclick="openCommunityModal()" style="background: none; border: none; color: #0284c7; font-weight: 700; font-size: 0.82rem; cursor: pointer; text-decoration: underline;">
-          New Student? Free Coaching Registration
-        </button>
+    <!-- 2. 6 PURE COACHING CARDS GRID (WITH ADMIN-CONTROLLABLE IMAGE SLOTS) -->
+    <div class="coaching-grid">
+
+      <!-- Card 1: Live Mock Tests & Quizzes -->
+      <div class="feature-card" onclick="openPublicQuizDirectory()">
+        <div class="card-banner-slot" id="slot_card_quizzes">
+          <div class="card-default-art" style="background: linear-gradient(135deg, #2563eb, #3b82f6);">
+            <i class="fas fa-clipboard-check"></i>
+          </div>
+        </div>
+        <div class="card-body-info">
+          <h4 id="title_card_quizzes">Live Mock Tests & Quizzes</h4>
+          <p id="desc_card_quizzes">Chapter-wise tests & BSEB/CBSE mock exams</p>
+        </div>
       </div>
+
+      <!-- Card 2: Weekend Paid Live Class -->
+      <div class="feature-card" onclick="openWeekendClassSection()">
+        <div class="card-banner-slot" id="slot_card_weekend">
+          <div class="card-default-art" style="background: linear-gradient(135deg, #7c3aed, #9333ea);">
+            <i class="fas fa-chalkboard-teacher"></i>
+          </div>
+        </div>
+        <div class="card-body-info">
+          <h4 id="title_card_weekend">Weekend Paid Live Class</h4>
+          <p id="desc_card_weekend">Request custom live class with chapter photo</p>
+        </div>
+      </div>
+
+      <!-- Card 3: My Locked Classes -->
+      <div class="feature-card" onclick="openLockedClassesSection()">
+        <div class="card-banner-slot" id="slot_card_locked">
+          <div class="card-default-art" style="background: linear-gradient(135deg, #0f172a, #334155);">
+            <i class="fas fa-lock" style="color:#fbbf24;"></i>
+          </div>
+        </div>
+        <div class="card-body-info">
+          <h4 id="title_card_locked">My Locked Classes</h4>
+          <p id="desc_card_locked">Your password-protected private video classes</p>
+        </div>
+      </div>
+
+      <!-- Card 4: Study Notes & Mind Maps -->
+      <div class="feature-card" onclick="openPublicStudyNotes()">
+        <div class="card-banner-slot" id="slot_card_notes">
+          <div class="card-default-art" style="background: linear-gradient(135deg, #059669, #10b981);">
+            <i class="fas fa-book-open"></i>
+          </div>
+        </div>
+        <div class="card-body-info">
+          <h4 id="title_card_notes">Study Notes & Mind Maps</h4>
+          <p id="desc_card_notes">Download chapter PDFs & formula sheets</p>
+        </div>
+      </div>
+
+      <!-- Card 5: Leaderboard & Certificates -->
+      <div class="feature-card" onclick="openPublicLeaderboard()">
+        <div class="card-banner-slot" id="slot_card_leaderboard">
+          <div class="card-default-art" style="background: linear-gradient(135deg, #d97706, #f59e0b);">
+            <i class="fas fa-trophy"></i>
+          </div>
+        </div>
+        <div class="card-body-info">
+          <h4 id="title_card_leaderboard">Leaderboard & Certificates</h4>
+          <p id="desc_card_leaderboard">View top rankers & download certificates</p>
+        </div>
+      </div>
+
+      <!-- Card 6: Student Dashboard & Fee -->
+      <div class="feature-card" onclick="launchUnifiedPortal()">
+        <div class="card-banner-slot" id="slot_card_dashboard">
+          <div class="card-default-art" style="background: linear-gradient(135deg, #0284c7, #0ea5e9);">
+            <i class="fas fa-user-graduate"></i>
+          </div>
+        </div>
+        <div class="card-body-info">
+          <h4 id="title_card_dashboard">Student Dashboard & Fee</h4>
+          <p id="desc_card_dashboard">Check attendance, test history & fee records</p>
+        </div>
+      </div>
+
     </div>
 
-    <!-- Floating Install App Button (Only if not installed) -->
+    <!-- Floating Install App Button -->
     <div id="pwaInstallContainer" style="position: fixed; bottom: 18px; left: 16px; z-index: 2000;">
       <button id="pwaInstallBtn" onclick="triggerPwaInstall()" style="background: #1e40af; color: white; border: none; padding: 8px 14px; border-radius: 20px; font-weight: 700; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(30, 64, 175, 0.35); cursor: pointer;">
         <i class="fas fa-download"></i> Install App
@@ -110,55 +290,15 @@
 
   </main>
 
-  <!-- Community / Registration Modal -->
-  <div class="modal-overlay" id="communityModal" style="display:none;">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3>Join Coaching / Free Registration</h3>
-        <button class="close-btn" onclick="closeCommunityModal()"><i class="fas fa-times"></i></button>
-      </div>
-      <form onsubmit="handleLeadSubmit(event)">
-        <div class="form-group">
-          <label>Student Full Name</label>
-          <input type="text" id="leadName" required placeholder="Enter student name">
-        </div>
-        <div class="form-group">
-          <label>State</label>
-          <input type="text" id="leadState" required placeholder="e.g. Bihar">
-        </div>
-        <div class="form-group">
-          <label>WhatsApp Number</label>
-          <input type="tel" id="leadMobile" required pattern="[0-9]{10}" placeholder="10-digit number">
-        </div>
-        <div class="form-group">
-          <label>Current Class</label>
-          <select id="leadClass" required>
-            <option value="">Select Class</option>
-            <option value="Class 4">Class 4</option>
-            <option value="Class 5">Class 5</option>
-            <option value="Class 6">Class 6</option>
-            <option value="Class 7">Class 7</option>
-            <option value="Class 8">Class 8</option>
-            <option value="Class 9">Class 9</option>
-            <option value="Class 10">Class 10</option>
-            <option value="Class 11">Class 11</option>
-            <option value="Class 12">Class 12</option>
-          </select>
-        </div>
-        <button type="submit" class="btn-primary" style="background:#16a34a;">Submit Registration</button>
-      </form>
-    </div>
-  </div>
-
   <!-- Full-Screen Role Dashboard Container -->
   <div id="dynamicView"></div>
 
   <!-- Universal Security Password Modal -->
   <div id="universalAppModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:999999; justify-content:center; align-items:center; backdrop-filter:blur(3px);">
     <div style="background:#ffffff; padding:22px; border-radius:14px; width:85%; max-width:320px; box-shadow:0 10px 25px rgba(0,0,0,0.3); text-align:center; font-family:sans-serif;">
-      <h3 id="uModalTitle" style="margin:0 0 8px 0; color:#1a1a1a; font-size:18px; font-weight:700;">Security Check</h3>
+      <h3 id="uModalTitle" style="margin:0 0 8px 0; color:#1a1a1a; font-size:18px; font-weight:700;">Security Verification</h3>
       <p id="uModalDesc" style="font-size:13px; color:#666; margin:0 0 15px 0;">Enter password to continue</p>
-      <input type="password" id="uModalInput" placeholder="Password" style="width:100%; padding:11px 12px; border:1.5px solid #dcdcdc; border-radius:8px; box-sizing:border-box; font-size:16px; margin-bottom:12px; outline:none;">
+      <input type="password" id="uModalInput" placeholder="Enter password" style="width:100%; padding:11px 12px; border:1.5px solid #dcdcdc; border-radius:8px; box-sizing:border-box; font-size:16px; margin-bottom:12px; outline:none;">
       <div id="uModalErr" style="display:none; color:#d93025; font-size:12px; margin-bottom:12px; font-weight:600;"></div>
       <div style="display:flex; gap:10px;">
         <button id="uModalCancelBtn" onclick="closeUniversalModal()" style="flex:1; padding:11px; background:#f1f3f4; border:none; border-radius:8px; font-weight:600; color:#444; font-size:14px; cursor:pointer;">Cancel</button>
@@ -197,7 +337,7 @@
         deferredPwaPrompt.prompt();
         deferredPwaPrompt.userChoice.then(function() { deferredPwaPrompt = null; });
       } else {
-        alert("App install karne ke liye upar Chrome menu (⋮) par tap karein aur 'Add to Home screen' > 'Install' chunein.");
+        alert("To install the app, tap the browser menu (⋮) in the top-right corner and select 'Add to Home screen' > 'Install'.");
       }
     }
 
@@ -217,13 +357,13 @@
         "js/notification-engine.js",
         "js/quiz-print-engine.js",
         "js/study-material-publisher.js",
-        "js/teacher-portal.js",
-        "js/school-portal.js"
+        "js/teacher-portal.js"
       ];
 
       function loadNextScript(index) {
         if (index >= scriptFiles.length) {
           initUnifiedAuthAndAutoLaunch();
+          loadDynamicCardAppearance();
           if (typeof checkAndOpenDirectQuizFromUrl === "function") {
             checkAndOpenDirectQuizFromUrl();
           }
@@ -244,7 +384,35 @@
       loadNextScript(0);
     })();
 
-    // Auto-Launch Exact Role Dashboard Immediately on App Open
+    // Load Admin-Controlled Card Banner Images from Firestore
+    async function loadDynamicCardAppearance() {
+      try {
+        if (typeof db === "undefined" || !db) return;
+        var doc = await db.collection("app_settings").doc("home_cards").get();
+        if (!doc.exists) return;
+        var data = doc.data() || {};
+        ["card_quizzes", "card_weekend", "card_locked", "card_notes", "card_leaderboard", "card_dashboard"].forEach(function(key) {
+          if (data[key]) {
+            if (data[key].imageUrl) {
+              var slot = document.getElementById("slot_" + key);
+              if (slot) slot.innerHTML = '<img src="' + data[key].imageUrl + '" alt="' + key + '">';
+            }
+            if (data[key].title) {
+              var t = document.getElementById("title_" + key);
+              if (t) t.innerText = data[key].title;
+            }
+            if (data[key].desc) {
+              var d = document.getElementById("desc_" + key);
+              if (d) d.innerText = data[key].desc;
+            }
+          }
+        });
+      } catch (e) {
+        console.warn("Card appearance load skipped:", e.message);
+      }
+    }
+
+    // Persistent Session & Auto-Redirect for Logged-In Users
     function initUnifiedAuthAndAutoLaunch() {
       var urlParams = new URLSearchParams(window.location.search);
       var hasDirectQuiz = urlParams.has("quizId") || urlParams.has("quiz");
@@ -262,15 +430,16 @@
           var badgeEl = document.getElementById("headerRoleBadge");
           var drawerLabel = document.getElementById("drawerUserLabel");
           var logoutItem = document.getElementById("drawerLogoutItem");
+          var headerAuthText = document.getElementById("headerAuthText");
 
           if (user) {
             var role = await AuthManager.checkUserRole(user);
             currentDetectedRole = role;
 
+            if (headerAuthText) headerAuthText.innerText = "Dashboard";
             if (logoutItem) logoutItem.style.display = "flex";
             if (drawerLabel) drawerLabel.innerText = user.displayName || user.email;
 
-            // Show Staff/Admin items in drawer ONLY for Admin or Faculty
             document.querySelectorAll(".admin-only-item").forEach(function(el) {
               el.style.display = (role === "admin") ? "flex" : "none";
             });
@@ -279,23 +448,24 @@
             });
 
             if (role === "admin") {
-              if (badgeEl) { badgeEl.innerText = "Welcome, Admin"; badgeEl.style.display = "block"; }
+              if (badgeEl) { badgeEl.innerText = "Admin"; badgeEl.style.display = "block"; }
               if (!hasDirectQuiz && typeof renderAdminDashboard === "function") {
                 renderAdminDashboard();
               }
             } else if (role === "faculty") {
-              if (badgeEl) { badgeEl.innerText = "Welcome, Faculty"; badgeEl.style.display = "block"; }
+              if (badgeEl) { badgeEl.innerText = "Faculty"; badgeEl.style.display = "block"; }
               if (!hasDirectQuiz && typeof renderTeacherDashboard === "function") {
                 renderTeacherDashboard();
               }
             } else {
-              if (badgeEl) { badgeEl.innerText = "Welcome, " + (user.displayName || "Student"); badgeEl.style.display = "block"; }
+              if (badgeEl) { badgeEl.innerText = (user.displayName || "Student").split(" ")[0]; badgeEl.style.display = "block"; }
               if (!hasDirectQuiz && typeof openStudentAccountModal === "function") {
                 openStudentAccountModal();
               }
             }
           } else {
             currentDetectedRole = "guest";
+            if (headerAuthText) headerAuthText.innerText = "Sign In";
             if (badgeEl) badgeEl.style.display = "none";
             if (logoutItem) logoutItem.style.display = "none";
             document.querySelectorAll(".admin-only-item, .staff-only-item").forEach(function(el) {
@@ -333,6 +503,51 @@
       }
     }
 
+    // Card Click Handlers (Public vs On-Demand Login)
+    function openPublicQuizDirectory() {
+      if (typeof renderQuizDirectory === "function") { renderQuizDirectory(); return; }
+      var adBtn = document.getElementById("quizAdActionBtn");
+      if (adBtn) adBtn.click();
+    }
+
+    function openPublicStudyNotes() {
+      if (typeof renderStudyMaterials === "function") { renderStudyMaterials(); return; }
+      launchUnifiedPortal();
+    }
+
+    function openPublicLeaderboard() {
+      if (typeof renderLeaderboard === "function") { renderLeaderboard(); return; }
+      launchUnifiedPortal();
+    }
+
+    async function openWeekendClassSection() {
+      var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+      if (!user) {
+        await launchUnifiedPortal();
+      }
+      if (typeof renderWeekendClassRequestModal === "function") {
+        renderWeekendClassRequestModal();
+      }
+    }
+
+    async function openLockedClassesSection() {
+      var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+      if (!user) {
+        await launchUnifiedPortal();
+      }
+      if (typeof renderMyLockedClassesModal === "function") {
+        renderMyLockedClassesModal();
+      }
+    }
+
+    function exitStudentPreviewMode() {
+      window.isAdminStudentPreview = false;
+      window.previewStudentProfile = null;
+      var bar = document.getElementById("adminPreviewBanner");
+      if (bar) bar.style.display = "none";
+      if (typeof renderAdminDashboard === "function") renderAdminDashboard();
+    }
+
     async function handleAppSignOut() {
       if (typeof AuthManager !== "undefined" && AuthManager.signOut) {
         await AuthManager.signOut();
@@ -351,24 +566,9 @@
     function goHome() {
       var d = document.getElementById("drawerOverlay");
       if (d) d.classList.remove("open");
-      var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-      if (user) {
-        launchUnifiedPortal();
-        return;
-      }
       var dv = document.getElementById("dynamicView");
       if (dv) dv.innerHTML = "";
       window.scrollTo(0, 0);
-    }
-
-    function openCommunityModal() {
-      var m = document.getElementById("communityModal");
-      if (m) m.style.display = "flex";
-    }
-
-    function closeCommunityModal() {
-      var m = document.getElementById("communityModal");
-      if (m) m.style.display = "none";
     }
 
     function openPasswordModal(title, desc, onVerifySuccess) {
@@ -392,7 +592,7 @@
         if (isSuccess) {
           closeUniversalModal();
         } else {
-          err.innerText = "Incorrect Password!";
+          err.innerText = "Incorrect password. Please try again.";
           err.style.display = "block";
           input.value = "";
         }
