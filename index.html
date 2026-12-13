@@ -21,7 +21,7 @@
   <meta property="og:url" content="https://aklearningpoint.github.io/ak-learning-point-coaching/index.html">
   <meta property="og:image" content="https://aklearningpoint.github.io/ak-learning-point-coaching/assets/icon-512.png">
 
-  <link rel="stylesheet" href="style.css?v=3.8">
+  <link rel="stylesheet" href="style.css?v=4.0">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     .coaching-grid {
@@ -110,6 +110,8 @@
       gap: 6px;
       cursor: pointer;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      position: relative;
+      z-index: 50;
     }
     .admin-preview-bar {
       display: none;
@@ -146,12 +148,12 @@
       </div>
     </div>
     <div class="header-right" style="display:flex; align-items:center; gap:8px;">
-      <button id="headerAuthBtn" class="header-signin-pill" onclick="launchUnifiedPortal()">
+      <button type="button" id="headerAuthBtn" class="header-signin-pill" onclick="launchUnifiedPortal()">
         <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:15px; height:15px;">
         <span id="headerAuthText">Sign In</span>
       </button>
-      <button class="nav-icon-btn" onclick="goHome()" title="Home"><i class="fas fa-home"></i></button>
-      <button class="nav-icon-btn" onclick="toggleDrawer()" title="Menu"><i class="fas fa-bars"></i></button>
+      <button type="button" class="nav-icon-btn" onclick="goHome()" title="Home"><i class="fas fa-home"></i></button>
+      <button type="button" class="nav-icon-btn" onclick="toggleDrawer()" title="Menu"><i class="fas fa-bars"></i></button>
     </div>
   </header>
 
@@ -312,7 +314,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <!-- Fast Parallel Scripts Loader & Pure Gmail Portal Controller -->
+  <!-- Self-Contained Instant Sign-In & Fast Scripts Loader -->
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function() {
@@ -342,7 +344,6 @@
     }
 
     var currentDetectedRole = "guest";
-    var scriptsReady = false;
 
     function showPortalLoader(msg) {
       var dv = document.getElementById("dynamicView");
@@ -361,8 +362,114 @@
       ]);
     }
 
+    // Built-in Sign-In Modal so it ALWAYS opens instantly even if external JS is still loading
+    function openBuiltInGmailSignInModal() {
+      var dv = document.getElementById("dynamicView");
+      if (!dv) return;
+
+      dv.innerHTML = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15, 23, 42, 0.78); backdrop-filter:blur(4px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">' +
+        '<div style="background:white; max-width:400px; width:100%; border-radius:24px; padding:26px 22px; box-shadow:0 15px 35px rgba(0,0,0,0.25); text-align:center;">' +
+        '<div style="width:62px; height:62px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; margin:0 auto 14px auto; font-size:1.85rem;">' +
+        '<i class="fas fa-user-graduate"></i>' +
+        '</div>' +
+        '<h3 style="color:#0f172a; margin:0 0 6px 0; font-size:1.3rem; font-weight:800;">Sign In with Gmail</h3>' +
+        '<p style="color:#64748b; font-size:0.84rem; margin:0 0 18px 0; line-height:1.45;">Sign in once with your Google account to open your Admin, Faculty, or Student Dashboard.</p>' +
+        '<button type="button" id="btnGoogleInstantLogin" onclick="executeDirectGoogleSignIn()" style="width:100%; background:#ffffff; color:#1e293b; border:1.5px solid #cbd5e1; padding:12px 16px; border-radius:12px; font-weight:800; font-size:0.95rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 3px 10px rgba(0,0,0,0.06);">' +
+        '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:20px; height:20px;">' +
+        '<span>Continue with Google (Gmail)</span>' +
+        '</button>' +
+        '<div id="instantGoogleErr" style="display:none; color:#dc2626; font-size:0.8rem; margin-top:12px; font-weight:600; line-height:1.4;"></div>' +
+        '<button type="button" onclick="closeDynamicView()" style="margin-top:16px; background:transparent; border:none; color:#64748b; font-size:0.85rem; font-weight:600; cursor:pointer;"><i class="fas fa-times"></i> Cancel</button>' +
+        '</div></div>';
+    }
+
+    async function executeDirectGoogleSignIn() {
+      var btn = document.getElementById("btnGoogleInstantLogin");
+      var errBox = document.getElementById("instantGoogleErr");
+      if (errBox) errBox.style.display = "none";
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Connecting to Google...';
+      }
+
+      try {
+        if (typeof firebase === "undefined") {
+          throw new Error("Firebase SDK is still loading. Please wait 2 seconds and tap again.");
+        }
+        if (!firebase.apps.length && typeof firebaseConfig !== "undefined") {
+          firebase.initializeApp(firebaseConfig);
+        }
+        var fbAuth = (typeof auth !== "undefined" && auth) ? auth : firebase.auth();
+        var provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+
+        var result = await fbAuth.signInWithPopup(provider);
+        var user = result ? result.user : fbAuth.currentUser;
+
+        if (user) {
+          var email = (user.email || "").toLowerCase().trim();
+          if (email === "ak415958@gmail.com" && typeof renderAdminDashboard === "function") {
+            renderAdminDashboard();
+            return;
+          }
+          if (typeof AuthManager !== "undefined" && AuthManager.checkUserRole) {
+            var role = await withTimeout(AuthManager.checkUserRole(user), 2500, "student");
+            if (role === "admin" && typeof renderAdminDashboard === "function") { renderAdminDashboard(); return; }
+            if (role === "faculty" && typeof renderTeacherDashboard === "function") { renderTeacherDashboard(); return; }
+          }
+          if (typeof openStudentAccountModal === "function") {
+            await openStudentAccountModal();
+            return;
+          }
+          closeDynamicView();
+        }
+      } catch (err) {
+        if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+          try {
+            var providerRedir = new firebase.auth.GoogleAuthProvider();
+            providerRedir.setCustomParameters({ prompt: "select_account" });
+            await firebase.auth().signInWithRedirect(providerRedir);
+            return;
+          } catch (rErr) {}
+        }
+        if (errBox) {
+          errBox.innerText = "Sign-In failed: " + (err.message || err.code || "Please try again.");
+          errBox.style.display = "block";
+        }
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:20px; height:20px;"><span>Continue with Google (Gmail)</span>';
+        }
+      }
+    }
+
+    async function launchUnifiedPortal() {
+      var fbAuth = (typeof auth !== "undefined" && auth) ? auth : ((typeof firebase !== "undefined" && firebase.apps.length) ? firebase.auth() : null);
+      var user = fbAuth ? fbAuth.currentUser : null;
+
+      if (user) {
+        showPortalLoader("Opening Dashboard...");
+        var email = (user.email || "").toLowerCase().trim();
+        if (email === "ak415958@gmail.com" && typeof renderAdminDashboard === "function") {
+          renderAdminDashboard();
+          return;
+        }
+        if (typeof AuthManager !== "undefined" && AuthManager.checkUserRole) {
+          var role = await withTimeout(AuthManager.checkUserRole(user), 2000, "student");
+          if (role === "admin" && typeof renderAdminDashboard === "function") { renderAdminDashboard(); return; }
+          if (role === "faculty" && typeof renderTeacherDashboard === "function") { renderTeacherDashboard(); return; }
+        }
+        if (typeof openStudentAccountModal === "function") {
+          await openStudentAccountModal();
+          return;
+        }
+      }
+
+      openBuiltInGmailSignInModal();
+    }
+
     (function() {
-      var cacheVersion = "3.8";
+      var cacheVersion = "4.0";
       var scriptFiles = [
         "js/api.js",
         "js/security.js",
@@ -389,7 +496,6 @@
         s.onload = s.onerror = function() {
           loadedCount++;
           if (loadedCount === scriptFiles.length) {
-            scriptsReady = true;
             initUnifiedAuthAndAutoLaunch();
             loadDynamicCardAppearance();
             if (typeof checkAndOpenDirectQuizFromUrl === "function") {
@@ -487,31 +593,6 @@
       }
     }
 
-    async function launchUnifiedPortal() {
-      var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-
-      if (user && typeof AuthManager !== "undefined") {
-        showPortalLoader("Opening Dashboard...");
-        var role = await withTimeout(AuthManager.checkUserRole(user), 2000, "student");
-        if (role === "admin" && typeof renderAdminDashboard === "function") {
-          renderAdminDashboard();
-          return;
-        }
-        if (role === "faculty" && typeof renderTeacherDashboard === "function") {
-          renderTeacherDashboard();
-          return;
-        }
-        if (typeof openStudentAccountModal === "function") {
-          await openStudentAccountModal();
-          return;
-        }
-      }
-
-      if (typeof renderGoogleLoginModal === "function") {
-        renderGoogleLoginModal();
-      }
-    }
-
     function openPublicQuizDirectory() {
       if (typeof openQuizDirectoryModal === "function") { openQuizDirectoryModal(); return; }
       if (typeof renderQuizDirectory === "function") { renderQuizDirectory(); return; }
@@ -535,16 +616,16 @@
     function openWeekendClassSection() {
       if (typeof renderWeekendClassRequestModal === "function") {
         renderWeekendClassRequestModal();
-      } else if (typeof renderGoogleLoginModal === "function") {
-        renderGoogleLoginModal();
+      } else {
+        openBuiltInGmailSignInModal();
       }
     }
 
     async function openLockedClassesSection() {
       if (typeof renderMyLockedClassesModal === "function") {
         await renderMyLockedClassesModal();
-      } else if (typeof renderGoogleLoginModal === "function") {
-        renderGoogleLoginModal();
+      } else {
+        openBuiltInGmailSignInModal();
       }
     }
 
