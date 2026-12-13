@@ -21,7 +21,7 @@
   <meta property="og:url" content="https://aklearningpoint.github.io/ak-learning-point-coaching/index.html">
   <meta property="og:image" content="https://aklearningpoint.github.io/ak-learning-point-coaching/assets/icon-512.png">
 
-  <link rel="stylesheet" href="style.css?v=3.4">
+  <link rel="stylesheet" href="style.css?v=3.5">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     .coaching-grid {
@@ -191,7 +191,7 @@
       </button>
     </div>
 
-    <!-- 2. 6 PURE COACHING CARDS GRID (WITH ADMIN-CONTROLLABLE IMAGE SLOTS) -->
+    <!-- 2. 6 PURE COACHING CARDS GRID -->
     <div class="coaching-grid">
 
       <!-- Card 1: Live Mock Tests & Quizzes -->
@@ -312,7 +312,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <!-- Fast Parallel Scripts Loader & Portal Controller -->
+  <!-- Fast Parallel Scripts Loader & Failsafe Portal Controller -->
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function() {
@@ -354,8 +354,16 @@
       }
     }
 
+    // Promise race helper so slow network or Firestore rules never freeze the dashboard
+    function withTimeout(promise, ms, fallbackVal) {
+      return Promise.race([
+        promise.catch(function() { return fallbackVal; }),
+        new Promise(function(resolve) { setTimeout(function() { resolve(fallbackVal); }, ms); })
+      ]);
+    }
+
     (function() {
-      var cacheVersion = "3.4";
+      var cacheVersion = "3.5";
       var scriptFiles = [
         "js/api.js",
         "js/security.js",
@@ -397,8 +405,8 @@
     async function loadDynamicCardAppearance() {
       try {
         if (typeof db === "undefined" || !db) return;
-        var doc = await db.collection("app_settings").doc("home_cards").get();
-        if (!doc.exists) return;
+        var doc = await withTimeout(db.collection("app_settings").doc("home_cards").get(), 2500, null);
+        if (!doc || !doc.exists) return;
         var data = doc.data() || {};
         ["card_quizzes", "card_weekend", "card_locked", "card_notes", "card_leaderboard", "card_dashboard"].forEach(function(key) {
           if (data[key]) {
@@ -421,7 +429,6 @@
 
     function initUnifiedAuthAndAutoLaunch() {
       var urlParams = new URLSearchParams(window.location.search);
-      var hasDirectQuiz = urlParams.has("quizId") || urlParams.has("quiz");
       var isStandaloneApp = window.matchMedia("(display-mode: standalone)").matches ||
                             window.navigator.standalone === true ||
                             urlParams.get("mode") === "app";
@@ -439,7 +446,7 @@
           var headerAuthText = document.getElementById("headerAuthText");
 
           if (user) {
-            var role = await AuthManager.checkUserRole(user);
+            var role = await withTimeout(AuthManager.checkUserRole(user), 2500, "student");
             currentDetectedRole = role;
 
             if (headerAuthText) headerAuthText.innerText = "Dashboard";
@@ -455,19 +462,10 @@
 
             if (role === "admin") {
               if (badgeEl) { badgeEl.innerText = "Admin"; badgeEl.style.display = "block"; }
-              if (!hasDirectQuiz && typeof renderAdminDashboard === "function") {
-                renderAdminDashboard();
-              }
             } else if (role === "faculty") {
               if (badgeEl) { badgeEl.innerText = "Faculty"; badgeEl.style.display = "block"; }
-              if (!hasDirectQuiz && typeof renderTeacherDashboard === "function") {
-                renderTeacherDashboard();
-              }
             } else {
               if (badgeEl) { badgeEl.innerText = (user.displayName || "Student").split(" ")[0]; badgeEl.style.display = "block"; }
-              if (!hasDirectQuiz && typeof openStudentAccountModal === "function") {
-                openStudentAccountModal();
-              }
             }
           } else {
             currentDetectedRole = "guest";
@@ -484,20 +482,25 @@
 
     async function launchUnifiedPortal() {
       showPortalLoader("Opening Your Dashboard...");
-      var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
 
-      if (!user && typeof AuthManager !== "undefined") {
-        try {
+      try {
+        var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+
+        if (!user && typeof AuthManager !== "undefined" && AuthManager.signInWithGoogle) {
           user = await AuthManager.signInWithGoogle();
-        } catch (e) {
+        }
+
+        if (!user) {
           closeDynamicView();
-          alert("Sign-in cancelled or failed: " + e.message);
+          if (typeof renderGoogleLoginModal === "function") renderGoogleLoginModal();
           return;
         }
-      }
 
-      if (user && typeof AuthManager !== "undefined") {
-        var role = await AuthManager.checkUserRole(user);
+        var role = "student";
+        if (typeof AuthManager !== "undefined" && AuthManager.checkUserRole) {
+          role = await withTimeout(AuthManager.checkUserRole(user), 2500, "student");
+        }
+
         if (role === "admin" && typeof renderAdminDashboard === "function") {
           renderAdminDashboard();
           return;
@@ -506,12 +509,38 @@
           renderTeacherDashboard();
           return;
         }
-        if (typeof openStudentAccountModal === "function") {
-          await openStudentAccountModal();
+
+        // Load student profile with safe timeout so it never hangs
+        if (typeof AuthManager !== "undefined" && AuthManager.loadUserSiblings) {
+          await withTimeout(AuthManager.loadUserSiblings(user.uid, user.email), 2500, null);
+        }
+
+        var savedLocal = null;
+        try { savedLocal = JSON.parse(localStorage.getItem("ak_student_profile") || "null"); } catch (e) {}
+
+        var activeProf = (typeof AuthManager !== "undefined" && AuthManager.activeProfile)
+          ? AuthManager.activeProfile
+          : savedLocal;
+
+        if (activeProf && typeof renderStudentAccountDashboard === "function") {
+          var enriched = (typeof enrichProfileWithLiveLedger === "function")
+            ? await withTimeout(enrichProfileWithLiveLedger(Object.assign({}, activeProf)), 2500, activeProf)
+            : activeProf;
+          renderStudentAccountDashboard(enriched);
           return;
         }
+
+        if (typeof renderAddSiblingProfileModal === "function") {
+          renderAddSiblingProfileModal(true);
+          return;
+        }
+
+        closeDynamicView();
+      } catch (err) {
+        console.error("Portal open error:", err);
+        closeDynamicView();
+        alert("Could not open dashboard: " + (err.message || "Please try again."));
       }
-      closeDynamicView();
     }
 
     // Active Handlers for All 6 Home Screen Cards
@@ -537,7 +566,7 @@
 
     async function openWeekendClassSection() {
       var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-      if (!user) {
+      if (!user && typeof AuthManager !== "undefined") {
         showPortalLoader("Signing in to request live class...");
         try {
           user = await AuthManager.signInWithGoogle();
@@ -550,13 +579,13 @@
       if (typeof renderWeekendClassRequestModal === "function") {
         renderWeekendClassRequestModal();
       } else {
-        alert("Weekend class module is loading. Please try again in a second.");
+        alert("Weekend class form is ready. Please sign in first.");
       }
     }
 
     async function openLockedClassesSection() {
       var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-      if (!user) {
+      if (!user && typeof AuthManager !== "undefined") {
         showPortalLoader("Signing in to unlock your classes...");
         try {
           user = await AuthManager.signInWithGoogle();
@@ -569,7 +598,7 @@
       if (typeof renderMyLockedClassesModal === "function") {
         await renderMyLockedClassesModal();
       } else {
-        alert("Video locker module is loading. Please try again in a second.");
+        alert("Private video locker is ready. Please sign in first.");
       }
     }
 
@@ -585,6 +614,7 @@
       if (typeof AuthManager !== "undefined" && AuthManager.signOut) {
         await AuthManager.signOut();
       }
+      localStorage.removeItem("ak_student_profile");
       closeDynamicView();
       var d = document.getElementById("drawerOverlay");
       if (d) d.classList.remove("open");
