@@ -1,5 +1,6 @@
 // =========================================================================
 // AK LEARNING POINT COACHING - FIREBASE FIRESTORE, AUTH & MIGRATION ENGINE
+// File: js/api.js (Complete Full-File Replaceable Code - Fast Mobile Auth)
 // =========================================================================
 
 const firebaseConfig = {
@@ -26,11 +27,22 @@ if (typeof firebase !== "undefined" && !firebase.apps.length) {
 const db = typeof firebase !== "undefined" ? firebase.firestore() : null;
 const auth = typeof firebase !== "undefined" ? firebase.auth() : null;
 
-// Enable Offline Persistence so app loads instantly even on slow network
-if (db) {
-  db.enablePersistence({ synchronizeTabs: true }).catch(function(err) {
-    console.warn("Firestore persistence note:", err.code);
-  });
+// Set explicit browser local persistence so logged-in users stay signed in permanently
+if (auth && firebase.auth && firebase.auth.Auth) {
+  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function() {});
+}
+
+// Helper: Never let a Firestore read hang the UI on mobile networks
+function fastFirestoreRead(promise, timeoutMs, fallbackVal) {
+  return Promise.race([
+    promise.catch(function(err) {
+      console.warn("Firestore read skipped:", err.message);
+      return fallbackVal;
+    }),
+    new Promise(function(resolve) {
+      setTimeout(function() { resolve(fallbackVal); }, timeoutMs || 2200);
+    })
+  ]);
 }
 
 // =========================================================================
@@ -43,6 +55,12 @@ const AuthManager = {
 
   init(onStateChangedCallback) {
     if (!auth) return;
+
+    // Handle redirect login result if mobile browser used redirect fallback
+    auth.getRedirectResult().catch(function(err) {
+      console.warn("Redirect sign-in note:", err.message);
+    });
+
     auth.onAuthStateChanged(async function(user) {
       AuthManager.currentUser = user;
       if (user) {
@@ -69,42 +87,61 @@ const AuthManager = {
     if (!auth) throw new Error("Firebase Auth SDK not loaded.");
     var provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    var result = await auth.signInWithPopup(provider);
-    if (result && result.user) {
-      await this.loadUserSiblings(result.user.uid, result.user.email);
+
+    try {
+      var result = await auth.signInWithPopup(provider);
+      if (result && result.user) {
+        this.currentUser = result.user;
+        await this.loadUserSiblings(result.user.uid, result.user.email);
+      }
+      return result.user;
+    } catch (popupErr) {
+      // Fallback to redirect on strict mobile browsers if popup is blocked
+      if (popupErr && (popupErr.code === "auth/popup-blocked" || popupErr.code === "auth/operation-not-supported-in-this-environment")) {
+        await auth.signInWithRedirect(provider);
+        return null;
+      }
+      throw popupErr;
     }
-    return result.user;
   },
 
   async signOut() {
     if (!auth) return;
     localStorage.removeItem("ak_active_sibling_id");
+    localStorage.removeItem("ak_cached_siblings");
     await auth.signOut();
   },
 
   async loadUserSiblings(uid, email) {
-    if (!db || !uid) return [];
-    try {
-      var doc = await db.collection("user_accounts").doc(uid).get();
-      if (doc.exists && Array.isArray(doc.data().profiles)) {
-        this.siblingProfiles = doc.data().profiles;
-      } else {
-        this.siblingProfiles = [];
-      }
+    if (!uid) return [];
 
-      var savedActiveId = localStorage.getItem("ak_active_sibling_id");
-      if (savedActiveId) {
-        this.activeProfile = this.siblingProfiles.find(function(p) { return p.profileId === savedActiveId; }) || null;
+    // Load cached profiles first for instant response
+    try {
+      var cached = JSON.parse(localStorage.getItem("ak_cached_siblings_" + uid) || "[]");
+      if (Array.isArray(cached) && cached.length > 0) {
+        this.siblingProfiles = cached;
       }
-      if (!this.activeProfile && this.siblingProfiles.length > 0) {
-        this.activeProfile = this.siblingProfiles[0];
-        localStorage.setItem("ak_active_sibling_id", this.activeProfile.profileId);
+    } catch (e) {}
+
+    if (db) {
+      var doc = await fastFirestoreRead(db.collection("user_accounts").doc(uid).get(), 2200, null);
+      if (doc && doc.exists && Array.isArray(doc.data().profiles)) {
+        this.siblingProfiles = doc.data().profiles;
+        try {
+          localStorage.setItem("ak_cached_siblings_" + uid, JSON.stringify(this.siblingProfiles));
+        } catch (e) {}
       }
-      return this.siblingProfiles;
-    } catch (e) {
-      console.warn("Error loading sibling profiles:", e);
-      return [];
     }
+
+    var savedActiveId = localStorage.getItem("ak_active_sibling_id");
+    if (savedActiveId) {
+      this.activeProfile = this.siblingProfiles.find(function(p) { return p.profileId === savedActiveId; }) || null;
+    }
+    if (!this.activeProfile && this.siblingProfiles.length > 0) {
+      this.activeProfile = this.siblingProfiles[0];
+      localStorage.setItem("ak_active_sibling_id", this.activeProfile.profileId);
+    }
+    return this.siblingProfiles;
   },
 
   async addOrUpdateSiblingProfile(profileObj) {
@@ -128,6 +165,10 @@ const AuthManager = {
     } else {
       this.siblingProfiles.push(cleanProfile);
     }
+
+    try {
+      localStorage.setItem("ak_cached_siblings_" + uid, JSON.stringify(this.siblingProfiles));
+    } catch (e) {}
 
     await db.collection("user_accounts").doc(uid).set({
       uid: uid,
@@ -155,7 +196,6 @@ const AuthManager = {
 // 2. UNIFIED API ENGINE (DROP-IN REPLACEMENT FOR GOOGLE SHEETS API)
 // =========================================================================
 const API = {
-  // GET Request (Reads directly from Firebase Firestore)
   async get(action, params = {}) {
     var pureAction = typeof action === "string" ? action.split("&")[0] : "";
 
@@ -164,7 +204,8 @@ const API = {
 
       // 1. GET QUIZZES
       if (pureAction === "getQuizzes" || pureAction === "getAllQuizzes" || pureAction === "getLiveQuizzes") {
-        var snap = await db.collection("quizzes").get();
+        var snap = await fastFirestoreRead(db.collection("quizzes").get(), 3500, null);
+        if (!snap) return this.getLocalFallback(action, params);
         var quizzes = [];
         snap.forEach(function(doc) {
           var d = doc.data();
@@ -172,7 +213,6 @@ const API = {
           quizzes.push(d);
         });
 
-        // Sort latest first
         quizzes.sort(function(a, b) {
           return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
         });
@@ -200,7 +240,8 @@ const API = {
 
       // 2. GET STUDENT RESULTS
       if (pureAction === "getStudentResults") {
-        var rSnap = await db.collection("attempts").get();
+        var rSnap = await fastFirestoreRead(db.collection("attempts").get(), 3000, null);
+        if (!rSnap) return { status: "success", data: [] };
         var attempts = [];
         rSnap.forEach(function(doc) { attempts.push(doc.data()); });
 
@@ -215,7 +256,8 @@ const API = {
 
       // 3. GET LEADERBOARD
       if (pureAction === "getLeaderboard") {
-        var lSnap = await db.collection("attempts").get();
+        var lSnap = await fastFirestoreRead(db.collection("attempts").get(), 3000, null);
+        if (!lSnap) return { status: "success", data: [] };
         var lAttempts = [];
         lSnap.forEach(function(doc) { lAttempts.push(doc.data()); });
 
@@ -230,7 +272,8 @@ const API = {
 
       // 4. GET TUITION LEDGER
       if (pureAction === "getLedger" || pureAction === "getStudentsLedger") {
-        var ledSnap = await db.collection("students_ledger").get();
+        var ledSnap = await fastFirestoreRead(db.collection("students_ledger").get(), 3000, null);
+        if (!ledSnap) return this.getLocalFallback(action, params);
         var ledger = [];
         ledSnap.forEach(function(doc) {
           var item = doc.data();
@@ -243,7 +286,8 @@ const API = {
 
       // 5. GET NOTIFICATIONS
       if (pureAction === "getNotifications") {
-        var nSnap = await db.collection("notifications").get();
+        var nSnap = await fastFirestoreRead(db.collection("notifications").get(), 2500, null);
+        if (!nSnap) return { status: "success", data: JSON.parse(localStorage.getItem("ak_notifications") || "[]") };
         var notifs = [];
         nSnap.forEach(function(doc) { notifs.push(doc.data()); });
         notifs.sort(function(a, b) { return new Date(b.timestamp || b.date || 0) - new Date(a.timestamp || a.date || 0); });
@@ -253,7 +297,8 @@ const API = {
 
       // 6. GET MATERIALS
       if (pureAction === "getMaterials") {
-        var mSnap = await db.collection("materials").get();
+        var mSnap = await fastFirestoreRead(db.collection("materials").get(), 3000, null);
+        if (!mSnap) return { status: "success", data: JSON.parse(localStorage.getItem("ak_study_materials") || "[]") };
         var materials = [];
         mSnap.forEach(function(doc) { materials.push(doc.data()); });
         materials.sort(function(a, b) { return new Date(b.timestamp || 0) - new Date(a.timestamp || 0); });
@@ -263,8 +308,8 @@ const API = {
 
       // 7. GET APP CONFIG
       if (pureAction === "getAppConfig") {
-        var cfgDoc = await db.collection("settings").doc("app_config").get();
-        if (cfgDoc.exists) {
+        var cfgDoc = await fastFirestoreRead(db.collection("settings").doc("app_config").get(), 2500, null);
+        if (cfgDoc && cfgDoc.exists) {
           return { status: "success", data: cfgDoc.data() };
         }
         return { status: "success", data: null };
@@ -277,39 +322,29 @@ const API = {
     }
   },
 
-  // POST Request (Writes directly to Firebase Firestore)
   async post(action, payload = {}) {
     try {
       if (!db) throw new Error("Firestore not initialized");
 
-      // 1. SAVE OR UPDATE QUIZ
       if (action === "saveQuiz") {
         var qId = String(payload.id || ("quiz_" + Date.now()));
         payload.id = qId;
         payload.createdAt = payload.createdAt || new Date().toISOString();
         await db.collection("quizzes").doc(qId).set(payload, { merge: true });
-      }
-      // 2. UPDATE QUIZ STATUS / META
-      else if (action === "updateQuizMeta") {
+      } else if (action === "updateQuizMeta") {
         if (payload.id) {
           await db.collection("quizzes").doc(String(payload.id)).set(payload, { merge: true });
         }
-      }
-      // 3. DELETE QUIZ
-      else if (action === "deleteQuiz") {
+      } else if (action === "deleteQuiz") {
         if (payload.id) {
           await db.collection("quizzes").doc(String(payload.id)).delete();
         }
-      }
-      // 4. SUBMIT QUIZ ATTEMPT
-      else if (action === "submitQuizAttempt" || action === "saveAttempt") {
+      } else if (action === "submitQuizAttempt" || action === "saveAttempt") {
         var attId = String(payload.attemptId || ("att_" + Date.now() + "_" + Math.floor(Math.random() * 1000)));
         payload.attemptId = attId;
         payload.submittedAt = payload.submittedAt || new Date().toISOString();
         await db.collection("attempts").doc(attId).set(payload, { merge: true });
-      }
-      // 5. SAVE STUDENT LEDGER RECORD
-      else if (action === "saveStudentLedger") {
+      } else if (action === "saveStudentLedger") {
         var stMob = String(payload.mobile || payload.Mobile || "").trim();
         var docKey = stMob || String(payload.id || ("stu_" + Date.now()));
         payload.id = docKey;
@@ -319,9 +354,7 @@ const API = {
         payload.Monthly_Fee = Number(payload.monthlyFee || payload.Monthly_Fee || 0);
         payload.Start_Date = payload.startDate || payload.Start_Date || "";
         await db.collection("students_ledger").doc(docKey).set(payload, { merge: true });
-      }
-      // 6. UPLOAD / CONFIRM PAYMENT RECEIPT
-      else if (action === "uploadPaymentReceipt") {
+      } else if (action === "uploadPaymentReceipt") {
         var payMob = String(payload.studentMobile || payload.mobile || "").trim();
         if (payMob) {
           var stuRef = db.collection("students_ledger").doc(payMob);
@@ -344,22 +377,16 @@ const API = {
             }, { merge: true });
           }
         }
-      }
-      // 7. SAVE NOTIFICATION / NOTICE
-      else if (action === "saveNotification") {
+      } else if (action === "saveNotification") {
         var nId = String(payload.id || ("not_" + Date.now()));
         payload.id = nId;
         payload.timestamp = payload.timestamp || new Date().toISOString();
         await db.collection("notifications").doc(nId).set(payload, { merge: true });
-      }
-      // 8. SAVE STUDY MATERIAL
-      else if (action === "saveMaterial") {
+      } else if (action === "saveMaterial") {
         var mId = String(payload.id || ("mat_" + Date.now()));
         payload.id = mId;
         await db.collection("materials").doc(mId).set(payload, { merge: true });
-      }
-      // 9. SAVE APP CONFIG
-      else if (action === "saveAppConfig") {
+      } else if (action === "saveAppConfig") {
         await db.collection("settings").doc("app_config").set(payload, { merge: true });
       }
 
@@ -372,7 +399,6 @@ const API = {
     }
   },
 
-  // Local Storage Fallback Engine
   getLocalFallback(action, params) {
     var pureAction = typeof action === "string" ? action.split("&")[0] : "";
     if (pureAction === "getQuizzes" || pureAction === "getAllQuizzes" || pureAction === "getLiveQuizzes") {
@@ -402,102 +428,8 @@ const API = {
 };
 
 // =========================================================================
-// 3. ONE-CLICK ZERO-DATA-LOSS MIGRATION (GOOGLE SHEET -> FIREBASE FIRESTORE)
+// 3. ROLE-BASED ACCESS & FACULTY REQUEST ENGINE
 // =========================================================================
-async function migrateGoogleSheetToFirebase(forceReRun) {
-  if (!db) {
-    alert("Firebase Firestore ready nahi hai!");
-    return { status: "error" };
-  }
-
-  if (!forceReRun && localStorage.getItem("ak_firebase_migration_done") === "true") {
-    console.log("Migration already completed previously.");
-    return { status: "already_done" };
-  }
-
-  var summary = { ledger: 0, quizzes: 0, attempts: 0, materials: 0, notices: 0 };
-
-  async function fetchSheetTab(actionName) {
-    try {
-      var res = await fetch(LEGACY_GAS_URL + "?action=" + actionName + "&allStatus=true&_t=" + Date.now());
-      var json = await res.json();
-      if (Array.isArray(json)) return json;
-      if (json && Array.isArray(json.data)) return json.data;
-    } catch (e) {
-      console.warn("Sheet fetch skipped for " + actionName, e);
-    }
-    return [];
-  }
-
-  // 1. Migrate Tuition Students Ledger
-  var sheetLedger = await fetchSheetTab("getLedger");
-  for (var i = 0; i < sheetLedger.length; i++) {
-    var st = sheetLedger[i];
-    var mob = String(st.Mobile || st.mobile || "").trim();
-    var docId = mob || ("stu_" + i + "_" + Date.now());
-    st.id = docId;
-    await db.collection("students_ledger").doc(docId).set(st, { merge: true });
-    summary.ledger++;
-  }
-
-  // 2. Migrate All Quizzes
-  var sheetQuizzes = await fetchSheetTab("getQuizzes");
-  for (var j = 0; j < sheetQuizzes.length; j++) {
-    var qz = sheetQuizzes[j];
-    var qId = String(qz.id || qz.Quiz_ID || ("quiz_mig_" + j));
-    qz.id = qId;
-    await db.collection("quizzes").doc(qId).set(qz, { merge: true });
-    summary.quizzes++;
-  }
-
-  // 3. Migrate All Student Quiz Attempts
-  var sheetAttempts = await fetchSheetTab("getAttempts");
-  for (var k = 0; k < sheetAttempts.length; k++) {
-    var att = sheetAttempts[k];
-    var aId = String(att.Attempt_ID || att.attemptId || att.id || ("att_mig_" + k));
-    att.attemptId = aId;
-    await db.collection("attempts").doc(aId).set(att, { merge: true });
-    summary.attempts++;
-  }
-
-  // 4. Migrate Study Materials
-  var sheetMaterials = await fetchSheetTab("getMaterials");
-  for (var m = 0; m < sheetMaterials.length; m++) {
-    var mat = sheetMaterials[m];
-    var mId = String(mat.id || ("mat_mig_" + m));
-    mat.id = mId;
-    await db.collection("materials").doc(mId).set(mat, { merge: true });
-    summary.materials++;
-  }
-
-  // 5. Migrate Notifications
-  var sheetNotices = await fetchSheetTab("getNotifications");
-  for (var n = 0; n < sheetNotices.length; n++) {
-    var not = sheetNotices[n];
-    var nId = String(not.id || ("not_mig_" + n));
-    not.id = nId;
-    await db.collection("notifications").doc(nId).set(not, { merge: true });
-    summary.notices++;
-  }
-
-  // 6. Migrate App Config
-  try {
-    var cfgRes = await fetch(LEGACY_GAS_URL + "?action=getAppConfig&_t=" + Date.now());
-    var cfgJson = await cfgRes.json();
-    if (cfgJson && cfgJson.data) {
-      await db.collection("settings").doc("app_config").set(cfgJson.data, { merge: true });
-    }
-  } catch (e) {}
-
-  localStorage.setItem("ak_firebase_migration_done", "true");
-  return { status: "success", summary: summary };
-}
-
-// =========================================================================
-// 4. ROLE-BASED ACCESS & FACULTY REQUEST ENGINE
-// =========================================================================
-
-// Check if current Gmail is an approved Faculty member
 AuthManager.checkUserRole = async function(user) {
   var u = user || this.currentUser;
   if (!u || !u.email) return "guest";
@@ -507,20 +439,15 @@ AuthManager.checkUserRole = async function(user) {
     return "admin";
   }
 
-  try {
-    if (db) {
-      var facDoc = await db.collection("approved_faculty").doc(email).get();
-      if (facDoc.exists && facDoc.data().status === "approved") {
-        return "faculty";
-      }
+  if (db) {
+    var facDoc = await fastFirestoreRead(db.collection("approved_faculty").doc(email).get(), 2000, null);
+    if (facDoc && facDoc.exists && facDoc.data().status === "approved") {
+      return "faculty";
     }
-  } catch (e) {
-    console.warn("Faculty role check error:", e);
   }
   return "student";
 };
 
-// Student/Teacher submits request to become Faculty
 AuthManager.requestFacultyAccess = async function(details) {
   if (!db || !this.currentUser) throw new Error("Please sign in with Gmail first.");
   var email = this.currentUser.email.toLowerCase().trim();
@@ -538,16 +465,15 @@ AuthManager.requestFacultyAccess = async function(details) {
   return true;
 };
 
-// Admin fetches all pending/approved faculty requests
 API.getFacultyRequests = async function() {
   if (!db) return [];
-  var snap = await db.collection("faculty_requests").get();
+  var snap = await fastFirestoreRead(db.collection("faculty_requests").get(), 2500, null);
+  if (!snap) return [];
   var list = [];
   snap.forEach(function(doc) { list.push(doc.data()); });
   return list;
 };
 
-// Admin approves or revokes Faculty permission
 API.updateFacultyPermission = async function(email, name, subject, approve) {
   if (!db || !email) return false;
   var cleanEmail = email.toLowerCase().trim();
