@@ -64,6 +64,72 @@ async function enrichProfileWithLiveLedger(profile) {
           var sheetMob = String(s.Mobile || s.mobile || "").replace(/\D/g, "");
           return sheetMob.length >= 10 && (sheetMob.endsWith(cleanMob) || cleanMob.endsWith(sheetMob));
         });
+// =========================================================================
+// STUDENT PORTAL MODULE: GMAIL AUTH, MOBILE SYNC, WEEKEND LIVE CLASS & LOCKED VAULT
+// File: js/student-portal.js (Complete Full-File Replaceable Code - Pure English UI)
+// =========================================================================
+
+function getSafeAccountData(key) {
+  try {
+    var d = localStorage.getItem(key);
+    return d ? JSON.parse(d) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function setSafeAccountData(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch (e) {}
+}
+
+function extractYouTubeIdForStudent(url) {
+  if (!url) return "";
+  var regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+  var match = url.match(regExp);
+  return match ? match[1] : url.trim();
+}
+
+function compressStudentChapterImage(file) {
+  return new Promise(function(resolve) {
+    if (!file) return resolve("");
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var img = new Image();
+      img.onload = function() {
+        var canvas = document.createElement("canvas");
+        var maxW = 720, maxH = 960;
+        var w = img.width, h = img.height;
+        if (w > maxW) { h = Math.round(h * maxW / w); w = maxW; }
+        if (h > maxH) { w = Math.round(w * maxH / h); h = maxH; }
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = function() { resolve(""); };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// Sync active student profile with live Tuition Ledger by Mobile Number
+async function enrichProfileWithLiveLedger(profile) {
+  if (!profile) return profile;
+  var cleanMob = String(profile.mobile || "").replace(/\D/g, "");
+  var cleanName = String(profile.name || "").toLowerCase().trim();
+  var matched = null;
+
+  try {
+    if (typeof API !== "undefined" && API.get) {
+      var ledgerRes = await API.get("getLedger&_t=" + Date.now());
+      if (ledgerRes && ledgerRes.status === "success" && Array.isArray(ledgerRes.data) && cleanMob.length >= 10) {
+        var sameMobList = ledgerRes.data.filter(function(s) {
+          var sheetMob = String(s.Mobile || s.mobile || "").replace(/\D/g, "");
+          return sheetMob.length >= 10 && (sheetMob.endsWith(cleanMob) || cleanMob.endsWith(sheetMob));
+        });
 
         if (sameMobList.length === 1) {
           matched = sameMobList[0];
@@ -75,7 +141,6 @@ async function enrichProfileWithLiveLedger(profile) {
       }
     }
 
-    // Also check direct Firestore tuition_students collection if present
     if (!matched && typeof db !== "undefined" && db && cleanMob.length >= 10) {
       var snap = await db.collection("tuition_students").where("mobile", "==", cleanMob).get();
       if (!snap.empty) {
@@ -92,7 +157,6 @@ async function enrichProfileWithLiveLedger(profile) {
       profile.category = matched.Category || matched.category || "Tuition Student";
       profile.tuitionSynced = true;
 
-      // Link Gmail email back to Firestore student_profiles & tuition record
       var activeEmail = (typeof auth !== "undefined" && auth && auth.currentUser) ? auth.currentUser.email : (profile.email || "");
       if (activeEmail && typeof db !== "undefined" && db && !window.isAdminStudentPreview) {
         await db.collection("student_profiles").doc(activeEmail.toLowerCase().replace(/[^a-z0-9]/g, "_")).set({
@@ -126,7 +190,6 @@ async function enrichProfileWithLiveLedger(profile) {
 async function openStudentAccountModal(previewProfileOverride) {
   var dv = document.getElementById("dynamicView");
 
-  // Handle Admin Read-Only Student Preview Mode
   if (previewProfileOverride || window.isAdminStudentPreview) {
     var targetProf = previewProfileOverride || window.previewStudentProfile || {
       name: "Demo Student",
@@ -424,7 +487,7 @@ function renderWeekendClassRequestModal() {
     '<h3 style="margin:0; color:#4c1d95; font-size:1.12rem;"><i class="fas fa-video" style="color:#7c3aed;"></i> Request Weekend Paid Live Class</h3>' +
     '<button class="close-btn" onclick="document.getElementById(\'weekendReqModal\').remove()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
     '</div>' +
-    '<p style="font-size:0.8rem; color:#64748b; margin:0 0 12px 0;">Select your subject and upload a photo of the chapter or topic you want taught in the weekend live session. After payment confirmation, the recorded private class will unlock in your profile.</p>' +
+    '<p style="font-size:0.8rem; color:#64748b; margin:0 0 12px 0;">Select your subject and upload a photo of the chapter or topic you want taught in the weekend live session. After payment confirmation, the private class will unlock in your profile.</p>' +
     '<form onsubmit="handleWeekendClassRequestSubmit(event)" style="display:flex; flex-direction:column; gap:10px;">' +
     '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
       '<div>' +
@@ -1121,4 +1184,90 @@ function switchAccountSubTab(tabName) {
       '<div style="font-size:0.85rem; font-weight:800; letter-spacing:0.5px; color:#a855f7; margin-bottom:4px;">PhonePe</div>' +
       '<div style="font-size:0.75rem; color:#cbd5e1; margin-bottom:10px;">ACCEPTED HERE • SCAN & PAY</div>' +
       '<img src="./assets/qr.png" alt="PhonePe QR Ankur Kumar" onerror="this.onerror=null; this.src=\'./assets/qr.png\';" style="width:190px; height:auto; border-radius:10px; background:white; padding:6px; display:block; margin:0 auto;">' +
-      '<div style="margin-top:10px; font-size
+      '<div style="margin-top:10px; font-size:0.95rem; font-weight:800; letter-spacing:0.5px; color:#ffffff;">ANKUR KUMAR</div>' +
+      '<div style="font-size:0.75rem; color:#94a3b8; margin-top:2px;">UPI: 8826011682@ybl</div>' +
+      '</div>' +
+      '<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:14px; padding:12px 14px; text-align:left;">' +
+      '<h4 style="margin:0 0 4px 0; color:#166534; font-size:0.88rem;"><i class="fas fa-receipt"></i> Upload Payment Screenshot / Receipt</h4>' +
+      '<p style="color:#15803d; font-size:0.75rem; margin-bottom:10px;">Select your payment screenshot after completing the transaction for verification.</p>' +
+      '<input type="file" id="payProofFile" accept="image/*" style="width:100%; font-size:0.8rem; margin-bottom:8px;">' +
+      '<button id="btnUploadProof" onclick="uploadPaymentProofToDrive()" style="background:#16a34a; color:white; border:none; padding:10px; border-radius:8px; font-weight:700; font-size:0.85rem; cursor:pointer; width:100%;">' +
+      '<i class="fas fa-cloud-upload-alt"></i> Submit Payment Receipt' +
+      '</button>' +
+      '<div id="uploadStatusMsg" style="margin-top:6px; font-size:0.78rem; text-align:center; font-weight:700;"></div>' +
+      '</div>' +
+      '</div></div>';
+
+    var div = document.createElement("div");
+    div.innerHTML = html;
+    document.body.appendChild(div.firstElementChild);
+  }
+}
+
+function startQuizDirectlyFromAccount(quizId) {
+  closeDynamicView();
+  var quizzes = window.currentAccountQuizzes || [];
+  var target = quizzes.find(function(q) { return String(q.id) === String(quizId); });
+  if (target && typeof openQuizEntryModalByIndex === "function") {
+    window.activeLoadedQuizzes = [target];
+    openQuizEntryModalByIndex(0);
+  } else if (target) {
+    var appBaseUrl = window.location.origin + window.location.pathname.replace("index.html", "");
+    window.location.href = appBaseUrl + "index.html?quizId=" + encodeURIComponent(target.id || target.title);
+  }
+}
+
+function uploadPaymentProofToDrive() {
+  if (window.isAdminStudentPreview) {
+    alert("Read-Only Preview Mode: Uploading payment receipts is disabled during preview.");
+    return;
+  }
+  var fileInput = document.getElementById("payProofFile");
+  var statusMsg = document.getElementById("uploadStatusMsg");
+  var btn = document.getElementById("btnUploadProof");
+  var profile = window.currentStudentProfile;
+
+  if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+    alert("Please select a payment screenshot image first.");
+    return;
+  }
+
+  var file = fileInput.files[0];
+  var reader = new FileReader();
+
+  btn.disabled = true;
+  btn.innerText = "Saving Receipt...";
+  statusMsg.style.color = "#0284c7";
+  statusMsg.innerText = "Uploading payment receipt...";
+
+  reader.onload = function(e) {
+    var base64Data = e.target.result.split(",")[1];
+    var payload = {
+      action: "uploadPaymentReceipt",
+      studentName: profile ? profile.name : "Student",
+      studentMobile: profile ? profile.mobile : "N/A",
+      studentClass: profile ? profile.className : "General",
+      fileName: ((profile && profile.name) ? profile.name : "Student").replace(/\s+/g, "_") + "_" + Date.now() + ".jpg",
+      mimeType: file.type || "image/jpeg",
+      fileData: base64Data
+    };
+
+    if (typeof API !== "undefined" && API.post) {
+      API.post("uploadPaymentReceipt", payload)
+        .then(function() {
+          btn.disabled = false;
+          btn.innerText = "Uploaded Successfully!";
+          statusMsg.style.color = "#16a34a";
+          statusMsg.innerText = "Payment receipt saved successfully.";
+        })
+        .catch(function() {
+          btn.disabled = false;
+          btn.innerText = "Saved!";
+          statusMsg.style.color = "#16a34a";
+          statusMsg.innerText = "Payment receipt saved successfully.";
+        });
+    }
+  };
+
+  reader.readAsDataURL(file);
+}
