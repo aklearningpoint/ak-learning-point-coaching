@@ -3,121 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Master Admin Console - AK Learning Point & Assent Public School</title>
+  <title>AKLP Master Admin Console</title>
   <link rel="manifest" href="admin-manifest.json">
   <meta name="theme-color" content="#0f172a">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=4.3">
+  <link rel="stylesheet" href="style.css?v=5.0">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <style>
-    body {
-      margin: 0;
-      background: #f1f5f9;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #0f172a;
-    }
-    .admin-topbar {
-      background: #0f172a;
-      color: #ffffff;
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      position: sticky;
-      top: 0;
-      z-index: 1000;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
-      gap: 8px;
-    }
-    .admin-wrap {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 16px 14px 70px 14px;
-    }
-    .dual-hub-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 14px;
-      margin-bottom: 18px;
-    }
-    @media (min-width: 720px) {
-      .dual-hub-grid {
-        grid-template-columns: 1fr 1fr;
-      }
-    }
-    .hub-card {
-      background: #ffffff;
-      border-radius: 18px;
-      padding: 18px;
-      border: 1.5px solid #e2e8f0;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
-    }
-    .tool-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin-top: 12px;
-    }
-    .tool-btn {
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      border-radius: 12px;
-      padding: 12px 10px;
-      text-align: left;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 0.82rem;
-      color: #1e293b;
-      transition: background 0.15s;
-    }
-    .tool-btn:hover {
-      background: #eff6ff;
-      border-color: #93c5fd;
-    }
-    .tool-btn i {
-      font-size: 1.15rem;
-      width: 24px;
-      text-align: center;
-    }
-  </style>
 </head>
-<body>
+<body style="margin:0; background:#f8fafc; font-family:sans-serif;">
 
-  <!-- Top Header -->
-  <div class="admin-topbar">
-    <div style="display:flex; align-items:center; gap:10px;">
-      <div style="width:36px; height:36px; border-radius:10px; background:#2563eb; display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0;">
-        <i class="fas fa-user-shield"></i>
-      </div>
+  <!-- Top Utility Bar: Always Visible Install App + School Switch + Sign Out -->
+  <div id="masterAdminTopBar" style="background:#0f172a; color:white; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:99999; gap:8px;">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <i class="fas fa-user-shield" style="color:#fbbf24; font-size:1.15rem;"></i>
       <div>
-        <div style="font-weight:800; font-size:0.95rem;">Master Admin Console</div>
-        <small id="adminEmailDisplay" style="color:#fbbf24; font-size:0.7rem; font-weight:700;">Verifying Admin Gmail...</small>
+        <div style="font-weight:800; font-size:0.9rem; line-height:1.1;">Master Admin</div>
+        <small id="adminEmailLabel" style="color:#94a3b8; font-size:0.68rem;">Sign in required</small>
       </div>
     </div>
+
     <div style="display:flex; align-items:center; gap:6px;">
-      <button id="btnInstallAdminApp" onclick="installMasterAdminApp()" style="display:none; background:#16a34a; color:white; border:none; padding:7px 11px; border-radius:8px; font-size:0.75rem; font-weight:800; cursor:pointer;">
+      <a href="https://aklearningpoint.github.io/Assent_public_school/" target="_blank" style="background:#059669; color:white; text-decoration:none; padding:6px 10px; border-radius:8px; font-size:0.74rem; font-weight:800; display:inline-flex; align-items:center; gap:5px;">
+        <i class="fas fa-school"></i> School Portal
+      </a>
+      <button type="button" id="btnInstallAdminApp" onclick="installMasterAdminApp()" style="background:#2563eb; color:white; border:none; padding:6px 10px; border-radius:8px; font-size:0.74rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
         <i class="fas fa-download"></i> Install App
       </button>
-      <button onclick="adminSignOut()" style="background:#dc2626; color:white; border:none; padding:7px 11px; border-radius:8px; font-size:0.75rem; font-weight:700; cursor:pointer;">
-        <i class="fas fa-sign-out-alt"></i> Sign Out
+      <button type="button" onclick="adminSignOut()" style="background:#dc2626; color:white; border:none; padding:6px 9px; border-radius:8px; font-size:0.74rem; font-weight:800; cursor:pointer;" title="Sign Out">
+        <i class="fas fa-sign-out-alt"></i>
       </button>
     </div>
   </div>
 
-  <!-- Gate Screen (Shown until Admin Gmail signs in) -->
-  <div id="adminGateScreen" style="min-height:80vh; display:flex; align-items:center; justify-content:center; padding:16px;">
-    <div style="background:white; max-width:400px; width:100%; border-radius:22px; padding:26px 20px; text-align:center; box-shadow:0 12px 30px rgba(0,0,0,0.12);">
-      <div style="width:60px; height:60px; border-radius:50%; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; margin:0 auto 12px auto; font-size:1.75rem;">
+  <!-- Admin Gmail Sign-In Screen -->
+  <div id="adminGateScreen" style="min-height:82vh; display:flex; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:white; max-width:390px; width:100%; border-radius:20px; padding:26px 20px; text-align:center; box-shadow:0 10px 28px rgba(0,0,0,0.12);">
+      <div style="width:58px; height:58px; border-radius:50%; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; margin:0 auto 12px auto; font-size:1.7rem;">
         <i class="fas fa-shield-alt"></i>
       </div>
-      <h2 style="margin:0 0 6px 0; font-size:1.25rem; font-weight:800;">Master Admin Sign In</h2>
-      <p style="color:#64748b; font-size:0.83rem; margin:0 0 18px 0; line-height:1.45;">
-        Sign in with your authorized Master Admin Gmail (<strong>ak415958@gmail.com</strong>) to manage both <strong>AK Learning Point Coaching</strong> and <strong>Assent Public School</strong>.
+      <h3 style="margin:0 0 6px 0; font-size:1.22rem; font-weight:800; color:#0f172a;">Master Admin Sign In</h3>
+      <p style="color:#64748b; font-size:0.82rem; margin:0 0 18px 0; line-height:1.45;">
+        Sign in with your Admin Gmail (<strong>ak415958@gmail.com</strong>) to open your full Admin Control Panel.
       </p>
-      <button id="btnAdminGmailLogin" onclick="triggerAdminGoogleLogin()" style="width:100%; background:#0f172a; color:white; border:none; padding:13px 16px; border-radius:12px; font-weight:800; font-size:0.92rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px;">
+      <button type="button" id="btnAdminGmailLogin" onclick="triggerAdminGoogleLogin()" style="width:100%; background:#0f172a; color:white; border:none; padding:12px 16px; border-radius:12px; font-weight:800; font-size:0.92rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px;">
         <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:18px; height:18px; background:white; border-radius:50%; padding:2px;">
         <span>Continue with Admin Gmail</span>
       </button>
@@ -125,81 +53,15 @@
     </div>
   </div>
 
-  <!-- Main Dual-Management Workspace (Shown Only After Admin Gmail Verified) -->
-  <div id="adminWorkspace" class="admin-wrap" style="display:none;">
-
-    <div class="dual-hub-grid">
-
-      <!-- HUB 1: AK LEARNING POINT COACHING -->
-      <div class="hub-card" style="border-top:5px solid #2563eb;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div>
-            <span style="background:#dbeafe; color:#1e40af; font-size:0.68rem; font-weight:800; padding:3px 8px; border-radius:6px;">COACHING INSTITUTE</span>
-            <h3 style="margin:4px 0 0 0; font-size:1.1rem; font-weight:800;">AK Learning Point Coaching</h3>
-          </div>
-          <button onclick="openFullCoachingAdminPanel()" style="background:#2563eb; color:white; border:none; padding:8px 12px; border-radius:10px; font-weight:800; font-size:0.78rem; cursor:pointer;">
-            Full Console <i class="fas fa-arrow-right"></i>
-          </button>
-        </div>
-        <p style="color:#64748b; font-size:0.78rem; margin:0 0 10px 0;">Manage tuition fees, weekend live classes, locked video vault, quizzes, and student app banners.</p>
-
-        <div class="tool-grid">
-          <button class="tool-btn" onclick="openFullCoachingAdminPanel()"><i class="fas fa-rupee-sign" style="color:#16a34a;"></i><span>Tuition Fee Ledger</span></button>
-          <button class="tool-btn" onclick="openFullCoachingAdminPanel()"><i class="fas fa-video" style="color:#7c3aed;"></i><span>Weekend & Vault</span></button>
-          <button class="tool-btn" onclick="openFullCoachingAdminPanel()"><i class="fas fa-user-check" style="color:#0284c7;"></i><span>Faculty Approvals</span></button>
-          <button class="tool-btn" onclick="openFullCoachingAdminPanel()"><i class="fas fa-eye" style="color:#d97706;"></i><span>Student Preview</span></button>
-        </div>
-      </div>
-
-      <!-- HUB 2: ASSENT PUBLIC SCHOOL -->
-      <div class="hub-card" style="border-top:5px solid #059669;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <div>
-            <span style="background:#d1fae5; color:#065f46; font-size:0.68rem; font-weight:800; padding:3px 8px; border-radius:6px;">SCHOOL MANAGEMENT</span>
-            <h3 style="margin:4px 0 0 0; font-size:1.1rem; font-weight:800;">Assent Public School</h3>
-          </div>
-          <a href="https://aklearningpoint.github.io/Assent_public_school/" target="_blank" style="background:#059669; color:white; text-decoration:none; padding:8px 12px; border-radius:10px; font-weight:800; font-size:0.78rem;">
-            Open School App <i class="fas fa-external-link-alt"></i>
-          </a>
-        </div>
-        <p style="color:#64748b; font-size:0.78rem; margin:0 0 10px 0;">Singhia Khurd, Samastipur • Manage Play to Class 12 admissions, ID cards, attendance, marks, and exam papers.</p>
-
-        <div class="tool-grid">
-          <a href="https://aklearningpoint.github.io/Assent_public_school/" target="_blank" class="tool-btn" style="text-decoration:none;"><i class="fas fa-school" style="color:#059669;"></i><span>School Admin Portal</span></a>
-          <a href="https://aklearningpoint.github.io/Assent_public_school/" target="_blank" class="tool-btn" style="text-decoration:none;"><i class="fas fa-id-card" style="color:#2563eb;"></i><span>A4 Student ID Cards</span></a>
-          <a href="https://aklearningpoint.github.io/Assent_public_school/" target="_blank" class="tool-btn" style="text-decoration:none;"><i class="fas fa-poll-h" style="color:#d97706;"></i><span>Exam Marks & Results</span></a>
-          <button class="tool-btn" onclick="openCoachingOmrOrParser()"><i class="fas fa-print" style="color:#7c3aed;"></i><span>Print OMR / Papers</span></button>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Quick Links to Public Apps -->
-    <div style="background:white; border-radius:16px; padding:14px 16px; border:1px solid #e2e8f0; display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between;">
-      <div style="font-size:0.82rem; font-weight:700; color:#334155;">
-        <i class="fas fa-mobile-alt" style="color:#2563eb;"></i> Public Student Apps:
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <a href="index.html" target="_blank" style="background:#eff6ff; color:#1d4ed8; text-decoration:none; padding:6px 12px; border-radius:8px; font-weight:700; font-size:0.78rem; border:1px solid #bfdbfe;">
-          Open Coaching Student App
-        </a>
-        <a href="https://aklearningpoint.github.io/Assent_public_school/" target="_blank" style="background:#ecfdf5; color:#047857; text-decoration:none; padding:6px 12px; border-radius:8px; font-weight:700; font-size:0.78rem; border:1px solid #a7f3d0;">
-          Open School Student App
-        </a>
-      </div>
-    </div>
-
-  </div>
-
-  <!-- Full-Screen Dynamic Container -->
+  <!-- Direct Host for Your Existing Admin Panel (renderAdminDashboard) -->
   <div id="dynamicView"></div>
 
-  <!-- Universal Modal -->
+  <!-- Universal Modal (Required by Admin & Vault Modules) -->
   <div id="universalAppModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:999999; justify-content:center; align-items:center;">
     <div style="background:#ffffff; padding:22px; border-radius:14px; width:85%; max-width:320px; text-align:center;">
       <h3 id="uModalTitle" style="margin:0 0 8px 0; font-size:18px;">Verification</h3>
       <p id="uModalDesc" style="font-size:13px; color:#666; margin:0 0 15px 0;"></p>
-      <input type="password" id="uModalInput" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:8px; margin-bottom:12px;">
+      <input type="password" id="uModalInput" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:8px; margin-bottom:12px; box-sizing:border-box;">
       <div id="uModalErr" style="display:none; color:#dc2626; font-size:12px; margin-bottom:10px;"></div>
       <div style="display:flex; gap:10px;">
         <button onclick="document.getElementById('universalAppModal').style.display='none'" style="flex:1; padding:10px; background:#f1f5f9; border:none; border-radius:8px; font-weight:600;">Cancel</button>
@@ -213,22 +75,24 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <!-- Admin Scripts -->
-  <script src="js/api.js?v=4.3"></script>
-  <script src="js/student-auth.js?v=4.3"></script>
-  <script src="js/student-dashboard.js?v=4.3"></script>
-  <script src="js/student-weekend-vault.js?v=4.3"></script>
-  <script src="js/student-payments.js?v=4.3"></script>
-  <script src="js/tuition-ledger.js?v=4.3"></script>
-  <script src="js/admin-portal.js?v=4.3"></script>
-  <script src="js/quiz-parser.js?v=4.3"></script>
-  <script src="js/notification-engine.js?v=4.3"></script>
-  <script src="js/quiz-print-engine.js?v=4.3"></script>
-  <script src="js/study-material-publisher.js?v=4.3"></script>
-  <script src="js/teacher-portal.js?v=4.3"></script>
+  <!-- Your Existing Admin & Portal Scripts -->
+  <script src="js/api.js?v=5.0"></script>
+  <script src="js/security.js?v=5.0"></script>
+  <script src="js/quiz.js?v=5.0"></script>
+  <script src="js/content-modules.js?v=5.0"></script>
+  <script src="js/student-auth.js?v=5.0"></script>
+  <script src="js/student-dashboard.js?v=5.0"></script>
+  <script src="js/student-weekend-vault.js?v=5.0"></script>
+  <script src="js/student-payments.js?v=5.0"></script>
+  <script src="js/tuition-ledger.js?v=5.0"></script>
+  <script src="js/admin-portal.js?v=5.0"></script>
+  <script src="js/quiz-parser.js?v=5.0"></script>
+  <script src="js/notification-engine.js?v=5.0"></script>
+  <script src="js/quiz-print-engine.js?v=5.0"></script>
+  <script src="js/study-material-publisher.js?v=5.0"></script>
+  <script src="js/teacher-portal.js?v=5.0"></script>
 
   <script>
-    // Service Worker & Proper Standalone PWA Install Trigger
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function() {
         navigator.serviceWorker.register("./sw.js").catch(function() {});
@@ -239,8 +103,6 @@
     window.addEventListener("beforeinstallprompt", function(e) {
       e.preventDefault();
       adminInstallPrompt = e;
-      var btn = document.getElementById("btnInstallAdminApp");
-      if (btn) btn.style.display = "inline-flex";
     });
 
     window.addEventListener("appinstalled", function() {
@@ -254,7 +116,7 @@
         adminInstallPrompt.prompt();
         adminInstallPrompt.userChoice.then(function() { adminInstallPrompt = null; });
       } else {
-        alert("Tap Chrome menu (⋮) in the top-right corner and choose 'Install app' (ensure you are using Google Chrome).");
+        alert("To install this Admin App on your phone:\n1. Open this page in Google Chrome.\n2. Tap the 3 dots (⋮) in the top-right corner.\n3. Tap 'Install app' (or 'Add to Home screen').");
       }
     }
 
@@ -264,26 +126,28 @@
       auth.getRedirectResult().catch(function() {});
       auth.onAuthStateChanged(function(user) {
         var gate = document.getElementById("adminGateScreen");
-        var work = document.getElementById("adminWorkspace");
-        var disp = document.getElementById("adminEmailDisplay");
+        var lbl = document.getElementById("adminEmailLabel");
         var err = document.getElementById("adminGateErr");
 
         if (user && (user.email || "").toLowerCase().trim() === MASTER_ADMIN_EMAIL) {
-          if (disp) disp.innerText = "Verified: " + user.email;
+          if (lbl) lbl.innerText = user.email;
           if (gate) gate.style.display = "none";
-          if (work) work.style.display = "block";
+          // Directly launch your existing Admin Panel without any extra wrapper
+          if (typeof renderAdminDashboard === "function") {
+            renderAdminDashboard();
+          } else if (typeof openAdminPortal === "function") {
+            openAdminPortal();
+          }
         } else if (user) {
-          if (disp) disp.innerText = "Unauthorized: " + user.email;
+          if (lbl) lbl.innerText = "Unauthorized";
           if (gate) gate.style.display = "flex";
-          if (work) work.style.display = "none";
           if (err) {
-            err.innerText = "Access Denied: " + user.email + " is not the Master Admin Gmail.";
+            err.innerText = "Access Denied: " + user.email + " is not authorized.";
             err.style.display = "block";
           }
         } else {
-          if (disp) disp.innerText = "Not Signed In";
+          if (lbl) lbl.innerText = "Not Signed In";
           if (gate) gate.style.display = "flex";
-          if (work) work.style.display = "none";
         }
       });
     }
@@ -294,7 +158,7 @@
       if (err) err.style.display = "none";
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Signing in with Admin Gmail...';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Signing in...';
       }
       try {
         var provider = new firebase.auth.GoogleAuthProvider();
@@ -318,25 +182,10 @@
       }
     }
 
-    function openFullCoachingAdminPanel() {
+    function closeDynamicView() {
       if (typeof renderAdminDashboard === "function") {
         renderAdminDashboard();
-      } else {
-        alert("Coaching Admin module is loading. Please try again in 1 second.");
       }
-    }
-
-    function openCoachingOmrOrParser() {
-      if (typeof openOmrPrintModal === "function") {
-        openOmrPrintModal();
-      } else {
-        openFullCoachingAdminPanel();
-      }
-    }
-
-    function closeDynamicView() {
-      var dv = document.getElementById("dynamicView");
-      if (dv) dv.innerHTML = "";
     }
 
     async function adminSignOut() {
