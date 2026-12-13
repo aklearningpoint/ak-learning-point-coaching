@@ -21,7 +21,7 @@
   <meta property="og:url" content="https://aklearningpoint.github.io/ak-learning-point-coaching/index.html">
   <meta property="og:image" content="https://aklearningpoint.github.io/ak-learning-point-coaching/assets/icon-512.png">
 
-  <link rel="stylesheet" href="style.css?v=3.3">
+  <link rel="stylesheet" href="style.css?v=3.4">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     .coaching-grid {
@@ -166,7 +166,7 @@
         <li class="drawer-item" onclick="launchUnifiedPortal(); toggleDrawer();"><i class="fas fa-th-large" style="color:#059669;"></i> My Dashboard</li>
         <li class="drawer-item" onclick="openWeekendClassSection(); toggleDrawer();"><i class="fas fa-video" style="color:#7c3aed;"></i> Weekend Paid Live Class</li>
         <li class="drawer-item" onclick="openLockedClassesSection(); toggleDrawer();"><i class="fas fa-lock" style="color:#d97706;"></i> My Locked Classes</li>
-        <li class="drawer-item" onclick="openStudentAccountModal(); toggleDrawer();"><i class="fas fa-user-graduate" style="color:#0284c7;"></i> Student & Sibling Profiles</li>
+        <li class="drawer-item" onclick="launchUnifiedPortal(); toggleDrawer();"><i class="fas fa-user-graduate" style="color:#0284c7;"></i> Student & Sibling Profiles</li>
         <li class="drawer-item staff-only-item" style="display:none;" onclick="openTeacherPortal()"><i class="fas fa-chalkboard-teacher" style="color:#7c3aed;"></i> Faculty Panel</li>
         <li class="drawer-item admin-only-item" style="display:none;" onclick="openAdminPortal()"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Admin Control Panel</li>
         <li class="drawer-item staff-only-item" style="display:none;" onclick="openOmrPrintModal()"><i class="fas fa-dot-circle" style="color:#d97706;"></i> Print OMR Sheet (Staff)</li>
@@ -312,7 +312,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <!-- Standard Scripts Load Order -->
+  <!-- Fast Parallel Scripts Loader & Portal Controller -->
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function() {
@@ -342,9 +342,20 @@
     }
 
     var currentDetectedRole = "guest";
+    var scriptsReady = false;
+
+    function showPortalLoader(msg) {
+      var dv = document.getElementById("dynamicView");
+      if (dv) {
+        dv.innerHTML = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15,23,42,0.72); backdrop-filter:blur(3px); z-index:99999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:white; font-family:sans-serif;">' +
+          '<i class="fas fa-spinner fa-spin" style="font-size:2rem; color:#fbbf24; margin-bottom:12px;"></i>' +
+          '<div style="font-weight:700; font-size:0.95rem;">' + (msg || "Loading Portal...") + '</div>' +
+        '</div>';
+      }
+    }
 
     (function() {
-      var cacheVersion = new Date().getTime();
+      var cacheVersion = "3.4";
       var scriptFiles = [
         "js/api.js",
         "js/security.js",
@@ -360,31 +371,29 @@
         "js/teacher-portal.js"
       ];
 
-      function loadNextScript(index) {
-        if (index >= scriptFiles.length) {
-          initUnifiedAuthAndAutoLaunch();
-          loadDynamicCardAppearance();
-          if (typeof checkAndOpenDirectQuizFromUrl === "function") {
-            checkAndOpenDirectQuizFromUrl();
-          }
-          if (typeof initDynamicQuizAdBanner === "function") {
-            initDynamicQuizAdBanner();
-          }
-          return;
-        }
+      var loadedCount = 0;
+      scriptFiles.forEach(function(src) {
         var s = document.createElement("script");
-        s.src = scriptFiles[index] + "?v=" + cacheVersion;
+        s.src = src + "?v=" + cacheVersion;
         s.async = false;
-        s.onload = function() {
-          loadNextScript(index + 1);
+        s.onload = s.onerror = function() {
+          loadedCount++;
+          if (loadedCount === scriptFiles.length) {
+            scriptsReady = true;
+            initUnifiedAuthAndAutoLaunch();
+            loadDynamicCardAppearance();
+            if (typeof checkAndOpenDirectQuizFromUrl === "function") {
+              checkAndOpenDirectQuizFromUrl();
+            }
+            if (typeof initDynamicQuizAdBanner === "function") {
+              initDynamicQuizAdBanner();
+            }
+          }
         };
         document.body.appendChild(s);
-      }
-
-      loadNextScript(0);
+      });
     })();
 
-    // Load Admin-Controlled Card Banner Images from Firestore
     async function loadDynamicCardAppearance() {
       try {
         if (typeof db === "undefined" || !db) return;
@@ -407,12 +416,9 @@
             }
           }
         });
-      } catch (e) {
-        console.warn("Card appearance load skipped:", e.message);
-      }
+      } catch (e) {}
     }
 
-    // Persistent Session & Auto-Redirect for Logged-In Users
     function initUnifiedAuthAndAutoLaunch() {
       var urlParams = new URLSearchParams(window.location.search);
       var hasDirectQuiz = urlParams.has("quizId") || urlParams.has("quiz");
@@ -477,11 +483,14 @@
     }
 
     async function launchUnifiedPortal() {
+      showPortalLoader("Opening Your Dashboard...");
       var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+
       if (!user && typeof AuthManager !== "undefined") {
         try {
           user = await AuthManager.signInWithGoogle();
         } catch (e) {
+          closeDynamicView();
           alert("Sign-in cancelled or failed: " + e.message);
           return;
         }
@@ -498,45 +507,69 @@
           return;
         }
         if (typeof openStudentAccountModal === "function") {
-          openStudentAccountModal();
+          await openStudentAccountModal();
+          return;
         }
       }
+      closeDynamicView();
     }
 
-    // Card Click Handlers (Public vs On-Demand Login)
+    // Active Handlers for All 6 Home Screen Cards
     function openPublicQuizDirectory() {
+      if (typeof openQuizDirectoryModal === "function") { openQuizDirectoryModal(); return; }
       if (typeof renderQuizDirectory === "function") { renderQuizDirectory(); return; }
       var adBtn = document.getElementById("quizAdActionBtn");
       if (adBtn) adBtn.click();
     }
 
     function openPublicStudyNotes() {
+      if (typeof openStudyMaterialModal === "function") { openStudyMaterialModal(); return; }
       if (typeof renderStudyMaterials === "function") { renderStudyMaterials(); return; }
-      launchUnifiedPortal();
+      window.location.href = "learning-hub.html";
     }
 
     function openPublicLeaderboard() {
+      if (typeof openLeaderboardModal === "function") { openLeaderboardModal(); return; }
       if (typeof renderLeaderboard === "function") { renderLeaderboard(); return; }
+      if (typeof openResultLookupModal === "function") { openResultLookupModal(); return; }
       launchUnifiedPortal();
     }
 
     async function openWeekendClassSection() {
       var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
       if (!user) {
-        await launchUnifiedPortal();
+        showPortalLoader("Signing in to request live class...");
+        try {
+          user = await AuthManager.signInWithGoogle();
+        } catch (e) {
+          closeDynamicView();
+          return;
+        }
       }
+      closeDynamicView();
       if (typeof renderWeekendClassRequestModal === "function") {
         renderWeekendClassRequestModal();
+      } else {
+        alert("Weekend class module is loading. Please try again in a second.");
       }
     }
 
     async function openLockedClassesSection() {
       var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
       if (!user) {
-        await launchUnifiedPortal();
+        showPortalLoader("Signing in to unlock your classes...");
+        try {
+          user = await AuthManager.signInWithGoogle();
+        } catch (e) {
+          closeDynamicView();
+          return;
+        }
       }
+      closeDynamicView();
       if (typeof renderMyLockedClassesModal === "function") {
-        renderMyLockedClassesModal();
+        await renderMyLockedClassesModal();
+      } else {
+        alert("Video locker module is loading. Please try again in a second.");
       }
     }
 
@@ -552,10 +585,14 @@
       if (typeof AuthManager !== "undefined" && AuthManager.signOut) {
         await AuthManager.signOut();
       }
-      var dv = document.getElementById("dynamicView");
-      if (dv) dv.innerHTML = "";
+      closeDynamicView();
       var d = document.getElementById("drawerOverlay");
       if (d) d.classList.remove("open");
+    }
+
+    function closeDynamicView() {
+      var dv = document.getElementById("dynamicView");
+      if (dv) dv.innerHTML = "";
     }
 
     function toggleDrawer() {
@@ -566,8 +603,7 @@
     function goHome() {
       var d = document.getElementById("drawerOverlay");
       if (d) d.classList.remove("open");
-      var dv = document.getElementById("dynamicView");
-      if (dv) dv.innerHTML = "";
+      closeDynamicView();
       window.scrollTo(0, 0);
     }
 
