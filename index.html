@@ -21,7 +21,7 @@
   <meta property="og:url" content="https://aklearningpoint.github.io/ak-learning-point-coaching/index.html">
   <meta property="og:image" content="https://aklearningpoint.github.io/ak-learning-point-coaching/assets/icon-512.png">
 
-  <link rel="stylesheet" href="style.css?v=3.6">
+  <link rel="stylesheet" href="style.css?v=3.8">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     .coaching-grid {
@@ -155,7 +155,7 @@
     </div>
   </header>
 
-  <!-- Right Drawer Menu (Pure Coaching Role-Aware) -->
+  <!-- Right Drawer Menu (Pure Gmail Role-Aware) -->
   <div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()">
     <div class="drawer-content" onclick="event.stopPropagation()">
       <div class="drawer-header">
@@ -167,10 +167,9 @@
         <li class="drawer-item" onclick="openWeekendClassSection(); toggleDrawer();"><i class="fas fa-video" style="color:#7c3aed;"></i> Weekend Paid Live Class</li>
         <li class="drawer-item" onclick="openLockedClassesSection(); toggleDrawer();"><i class="fas fa-lock" style="color:#d97706;"></i> My Locked Classes</li>
         <li class="drawer-item" onclick="launchUnifiedPortal(); toggleDrawer();"><i class="fas fa-user-graduate" style="color:#0284c7;"></i> Student & Sibling Profiles</li>
-        <li class="drawer-item staff-only-item" style="display:none;" onclick="openTeacherPortal()"><i class="fas fa-chalkboard-teacher" style="color:#7c3aed;"></i> Faculty Panel</li>
-        <li class="drawer-item admin-only-item" style="display:none;" onclick="openAdminPortal()"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Admin Control Panel</li>
-        <li class="drawer-item" onclick="launchDirectAdminAccess(); toggleDrawer();"><i class="fas fa-key" style="color:#4f46e5;"></i> Master Admin Access</li>
-        <li class="drawer-item staff-only-item" style="display:none;" onclick="openOmrPrintModal()"><i class="fas fa-dot-circle" style="color:#d97706;"></i> Print OMR Sheet (Staff)</li>
+        <li class="drawer-item staff-only-item" style="display:none;" onclick="openTeacherPortal(); toggleDrawer();"><i class="fas fa-chalkboard-teacher" style="color:#7c3aed;"></i> Faculty Panel</li>
+        <li class="drawer-item admin-only-item" style="display:none;" onclick="openAdminPortal(); toggleDrawer();"><i class="fas fa-user-shield" style="color:#2563eb;"></i> Admin Control Panel</li>
+        <li class="drawer-item staff-only-item" style="display:none;" onclick="openOmrPrintModal(); toggleDrawer();"><i class="fas fa-dot-circle" style="color:#d97706;"></i> Print OMR Sheet (Staff)</li>
         <li class="drawer-item" onclick="triggerSmartShare()"><i class="fab fa-whatsapp" style="color:#25d366;"></i> Share App</li>
         <li class="drawer-item" id="drawerLogoutItem" style="display:none; color:#dc2626;" onclick="handleAppSignOut()"><i class="fas fa-sign-out-alt"></i> Sign Out</li>
       </ul>
@@ -294,10 +293,10 @@
   <!-- Full-Screen Role Dashboard Container -->
   <div id="dynamicView"></div>
 
-  <!-- Universal Security Password Modal -->
+  <!-- Universal Password Modal (Used Only for Locked Video Classes) -->
   <div id="universalAppModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.65); z-index:999999; justify-content:center; align-items:center; backdrop-filter:blur(3px);">
     <div style="background:#ffffff; padding:22px; border-radius:14px; width:85%; max-width:320px; box-shadow:0 10px 25px rgba(0,0,0,0.3); text-align:center; font-family:sans-serif;">
-      <h3 id="uModalTitle" style="margin:0 0 8px 0; color:#1a1a1a; font-size:18px; font-weight:700;">Security Verification</h3>
+      <h3 id="uModalTitle" style="margin:0 0 8px 0; color:#1a1a1a; font-size:18px; font-weight:700;">Unlock Private Class</h3>
       <p id="uModalDesc" style="font-size:13px; color:#666; margin:0 0 15px 0;">Enter password to continue</p>
       <input type="password" id="uModalInput" placeholder="Enter password" style="width:100%; padding:11px 12px; border:1.5px solid #dcdcdc; border-radius:8px; box-sizing:border-box; font-size:16px; margin-bottom:12px; outline:none;">
       <div id="uModalErr" style="display:none; color:#d93025; font-size:12px; margin-bottom:12px; font-weight:600;"></div>
@@ -313,7 +312,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
-  <!-- Fast Parallel Scripts Loader & Failsafe Portal Controller -->
+  <!-- Fast Parallel Scripts Loader & Pure Gmail Portal Controller -->
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", function() {
@@ -363,7 +362,7 @@
     }
 
     (function() {
-      var cacheVersion = "3.6";
+      var cacheVersion = "3.8";
       var scriptFiles = [
         "js/api.js",
         "js/security.js",
@@ -445,16 +444,15 @@
         AuthManager.init(async function(user) {
           var badgeEl = document.getElementById("headerRoleBadge");
           var drawerLabel = document.getElementById("drawerUserLabel");
-          var logoutItem = document.getElementById("drawerLogoutItem");
           var headerAuthText = document.getElementById("headerAuthText");
+          var logoutItem = document.getElementById("drawerLogoutItem");
 
           if (user) {
             var role = await withTimeout(AuthManager.checkUserRole(user), 2500, "student");
             currentDetectedRole = role;
 
-            if (headerAuthText) headerAuthText.innerText = "Dashboard";
-            if (logoutItem) logoutItem.style.display = "flex";
             if (drawerLabel) drawerLabel.innerText = user.displayName || user.email;
+            if (logoutItem) logoutItem.style.display = "flex";
 
             document.querySelectorAll(".admin-only-item").forEach(function(el) {
               el.style.display = (role === "admin") ? "flex" : "none";
@@ -464,19 +462,23 @@
             });
 
             if (role === "admin") {
-              if (badgeEl) { badgeEl.innerText = "Admin"; badgeEl.style.display = "block"; }
+              if (headerAuthText) headerAuthText.innerText = "Admin Panel";
+              if (badgeEl) { badgeEl.innerText = "Admin: " + user.email; badgeEl.style.display = "block"; }
             } else if (role === "faculty") {
-              if (badgeEl) { badgeEl.innerText = "Faculty"; badgeEl.style.display = "block"; }
+              if (headerAuthText) headerAuthText.innerText = "Faculty Panel";
+              if (badgeEl) { badgeEl.innerText = "Faculty: " + (user.displayName || user.email); badgeEl.style.display = "block"; }
             } else {
-              if (badgeEl) { badgeEl.innerText = (user.displayName || "Student").split(" ")[0]; badgeEl.style.display = "block"; }
+              var stName = (AuthManager.activeProfile && AuthManager.activeProfile.name) ? AuthManager.activeProfile.name : (user.displayName || user.email);
+              if (headerAuthText) headerAuthText.innerText = stName.split(" ")[0] + "'s Dashboard";
+              if (badgeEl) { badgeEl.innerText = "Student: " + stName; badgeEl.style.display = "block"; }
             }
           } else {
             currentDetectedRole = "guest";
-            var localProf = null;
-            try { localProf = JSON.parse(localStorage.getItem("ak_student_profile") || "null"); } catch (e) {}
-            if (headerAuthText) headerAuthText.innerText = (localProf && localProf.mobile) ? "Dashboard" : "Sign In";
+            if (headerAuthText) headerAuthText.innerText = "Sign In";
             if (badgeEl) badgeEl.style.display = "none";
-            if (logoutItem) logoutItem.style.display = (localProf && localProf.mobile) ? "flex" : "none";
+            if (drawerLabel) drawerLabel.innerText = "Navigation Panel";
+            if (logoutItem) logoutItem.style.display = "none";
+
             document.querySelectorAll(".admin-only-item, .staff-only-item").forEach(function(el) {
               el.style.display = "none";
             });
@@ -485,13 +487,12 @@
       }
     }
 
-    // Opens active dashboard if logged in, otherwise opens clean Sign-In modal without popup blinking
     async function launchUnifiedPortal() {
       var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
 
       if (user && typeof AuthManager !== "undefined") {
-        showPortalLoader("Opening Your Dashboard...");
-        var role = await withTimeout(AuthManager.checkUserRole(user), 2500, "student");
+        showPortalLoader("Opening Dashboard...");
+        var role = await withTimeout(AuthManager.checkUserRole(user), 2000, "student");
         if (role === "admin" && typeof renderAdminDashboard === "function") {
           renderAdminDashboard();
           return;
@@ -504,14 +505,6 @@
           await openStudentAccountModal();
           return;
         }
-      }
-
-      var savedLocal = null;
-      try { savedLocal = JSON.parse(localStorage.getItem("ak_student_profile") || "null"); } catch (e) {}
-      if (savedLocal && savedLocal.mobile && typeof openStudentAccountModal === "function") {
-        showPortalLoader("Opening Student Dashboard...");
-        await openStudentAccountModal();
-        return;
       }
 
       if (typeof renderGoogleLoginModal === "function") {
@@ -564,13 +557,23 @@
     }
 
     async function handleAppSignOut() {
-      if (typeof AuthManager !== "undefined" && AuthManager.signOut) {
-        await AuthManager.signOut();
-      }
-      localStorage.removeItem("ak_student_profile");
+      try {
+        if (typeof auth !== "undefined" && auth) await auth.signOut();
+      } catch (e) {}
+      localStorage.clear();
+      sessionStorage.clear();
+      var headerAuthText = document.getElementById("headerAuthText");
+      var badgeEl = document.getElementById("headerRoleBadge");
+      var drawerLabel = document.getElementById("drawerUserLabel");
+      var logoutItem = document.getElementById("drawerLogoutItem");
+      if (headerAuthText) headerAuthText.innerText = "Sign In";
+      if (badgeEl) badgeEl.style.display = "none";
+      if (drawerLabel) drawerLabel.innerText = "Navigation Panel";
+      if (logoutItem) logoutItem.style.display = "none";
       closeDynamicView();
       var d = document.getElementById("drawerOverlay");
       if (d) d.classList.remove("open");
+      alert("Signed out successfully!");
     }
 
     function closeDynamicView() {
