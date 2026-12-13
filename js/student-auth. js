@@ -1,5 +1,5 @@
 // =========================================================================
-// PART 1: STUDENT AUTH, MOBILE SYNC, ADMIN ACCESS & SIBLING PROFILES
+// PART 1: PURE GMAIL AUTHENTICATION, MOBILE SYNC & SIBLING PROFILES
 // File: js/student-auth.js (Complete Full-File Replaceable Code)
 // =========================================================================
 
@@ -82,7 +82,7 @@ async function enrichProfileWithLiveLedger(profile) {
   return profile;
 }
 
-// Entry Point: Persistent Gmail Check, Local Profile Check OR Admin Read-Only Preview
+// Entry Point: Persistent Gmail Check OR Admin Read-Only Preview
 async function openStudentAccountModal(previewProfileOverride) {
   if (previewProfileOverride || window.isAdminStudentPreview) {
     var targetProf = previewProfileOverride || window.previewStudentProfile || {
@@ -116,93 +116,33 @@ async function openStudentAccountModal(previewProfileOverride) {
     }
   }
 
-  var localProf = getSafeAccountData("ak_student_profile");
-  if (localProf && localProf.mobile) {
-    var enrichedLocal = await enrichProfileWithLiveLedger(Object.assign({}, localProf));
-    renderStudentAccountDashboard(enrichedLocal);
-    return;
-  }
-
   renderGoogleLoginModal();
 }
 
-// Login Modal (Google Sign-In + Direct Mobile Login + Admin Access)
+// Pure Google (Gmail) Sign-In Screen
 function renderGoogleLoginModal() {
   var dv = document.getElementById("dynamicView");
   if (!dv) return;
 
   var html = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15, 23, 42, 0.78); backdrop-filter:blur(4px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">' +
-    '<div style="background:white; max-width:410px; width:100%; border-radius:24px; padding:24px 20px; box-shadow:0 15px 35px rgba(0,0,0,0.25); text-align:center; max-height:92vh; overflow-y:auto;">' +
-    '<div style="width:58px; height:58px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; margin:0 auto 12px auto; font-size:1.7rem;">' +
+    '<div style="background:white; max-width:400px; width:100%; border-radius:24px; padding:26px 22px; box-shadow:0 15px 35px rgba(0,0,0,0.25); text-align:center;">' +
+    '<div style="width:62px; height:62px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; margin:0 auto 14px auto; font-size:1.85rem;">' +
     '<i class="fas fa-user-graduate"></i>' +
     '</div>' +
-    '<h3 style="color:#0f172a; margin:0 0 6px 0; font-size:1.25rem; font-weight:800;">Portal Sign In</h3>' +
-    '<p style="color:#64748b; font-size:0.82rem; margin:0 0 16px 0; line-height:1.4;">Sign in with Google or enter your registered mobile number to open your dashboard.</p>' +
+    '<h3 style="color:#0f172a; margin:0 0 6px 0; font-size:1.3rem; font-weight:800;">Sign In with Gmail</h3>' +
+    '<p style="color:#64748b; font-size:0.84rem; margin:0 0 18px 0; line-height:1.45;">Sign in once with your Google account to automatically open your Admin, Faculty, or Student Dashboard.</p>' +
 
-    '<button id="btnGoogleStudentLogin" onclick="handleStudentGoogleSignIn()" style="width:100%; background:#ffffff; color:#1e293b; border:1.5px solid #cbd5e1; padding:11px 14px; border-radius:12px; font-weight:800; font-size:0.9rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 3px 10px rgba(0,0,0,0.06);">' +
-    '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:18px; height:18px;">' +
+    '<button id="btnGoogleStudentLogin" onclick="handleStudentGoogleSignIn()" style="width:100%; background:#ffffff; color:#1e293b; border:1.5px solid #cbd5e1; padding:12px 16px; border-radius:12px; font-weight:800; font-size:0.95rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 3px 10px rgba(0,0,0,0.06);">' +
+    '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:20px; height:20px;">' +
     '<span>Continue with Google (Gmail)</span>' +
     '</button>' +
 
-    '<div style="margin:14px 0; display:flex; align-items:center; gap:8px; color:#94a3b8; font-size:0.75rem; font-weight:700;">' +
-      '<div style="flex:1; height:1px; background:#e2e8f0;"></div><span>OR DIRECT MOBILE LOGIN</span><div style="flex:1; height:1px; background:#e2e8f0;"></div>' +
-    '</div>' +
+    '<div id="googleLoginErr" style="display:none; color:#dc2626; font-size:0.8rem; margin-top:12px; font-weight:600; line-height:1.4;"></div>' +
 
-    '<form onsubmit="handleDirectMobileDashboardLogin(event)" style="display:flex; flex-direction:column; gap:8px; text-align:left;">' +
-      '<input type="text" id="directLoginName" required placeholder="Student Full Name" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; font-size:0.88rem;">' +
-      '<div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:8px;">' +
-        '<input type="tel" id="directLoginMobile" required pattern="[0-9]{10}" placeholder="10-Digit Mobile" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; font-size:0.88rem;">' +
-        '<select id="directLoginClass" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; font-size:0.85rem;">' +
-          '<option>Class 6</option><option>Class 7</option><option>Class 8</option><option>Class 9</option><option selected>Class 10</option><option>Class 11</option><option>Class 12</option>' +
-        '</select>' +
-      '</div>' +
-      '<button type="submit" style="background:#1e40af; color:white; border:none; padding:11px; border-radius:10px; font-weight:800; font-size:0.88rem; cursor:pointer; margin-top:2px;">Open Student Dashboard</button>' +
-    '</form>' +
-
-    '<div id="googleLoginErr" style="display:none; color:#dc2626; font-size:0.78rem; margin-top:10px; font-weight:600;"></div>' +
-
-    '<div style="margin-top:14px; padding-top:10px; border-top:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center;">' +
-      '<button onclick="launchDirectAdminAccess()" style="background:none; border:none; color:#6d28d9; font-size:0.78rem; font-weight:700; cursor:pointer;"><i class="fas fa-user-shield"></i> Admin Login</button>' +
-      '<button onclick="closeDynamicView()" style="background:none; border:none; color:#64748b; font-size:0.82rem; font-weight:600; cursor:pointer;"><i class="fas fa-times"></i> Cancel</button>' +
-    '</div>' +
+    '<button onclick="closeDynamicView()" style="margin-top:16px; background:transparent; border:none; color:#64748b; font-size:0.85rem; font-weight:600; cursor:pointer;"><i class="fas fa-times"></i> Cancel</button>' +
     '</div></div>';
 
   dv.innerHTML = html;
-}
-
-function launchDirectAdminAccess() {
-  var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-  if (user && typeof AuthManager !== "undefined" && AuthManager.isAdmin(user)) {
-    if (typeof renderAdminDashboard === "function") renderAdminDashboard();
-    return;
-  }
-
-  var correctPass = (typeof appConfig !== "undefined" && appConfig.adminPass) ? appConfig.adminPass : "password";
-  if (typeof openPasswordModal === "function") {
-    openPasswordModal("Master Admin Login", "Enter Master Admin Password to open Admin Control Panel", function(enteredPass) {
-      if (enteredPass === correctPass || enteredPass === "password") {
-        if (typeof renderAdminDashboard === "function") renderAdminDashboard();
-        return true;
-      }
-      return false;
-    });
-  } else if (typeof openAdminPortal === "function") {
-    openAdminPortal();
-  }
-}
-
-async function handleDirectMobileDashboardLogin(e) {
-  if (e && e.preventDefault) e.preventDefault();
-  var prof = {
-    profileId: "mob_" + document.getElementById("directLoginMobile").value.trim(),
-    name: document.getElementById("directLoginName").value.trim(),
-    mobile: document.getElementById("directLoginMobile").value.trim(),
-    className: document.getElementById("directLoginClass").value,
-    board: "BSEB"
-  };
-  setSafeAccountData("ak_student_profile", prof);
-  var enriched = await enrichProfileWithLiveLedger(prof);
-  renderStudentAccountDashboard(enriched);
 }
 
 async function handleStudentGoogleSignIn() {
@@ -235,24 +175,20 @@ async function handleStudentGoogleSignIn() {
       } else {
         renderAddSiblingProfileModal(true);
       }
-    } else {
-      if (errBox) {
-        errBox.innerText = "Google popup was blocked or network failed. Please use Direct Mobile Login or Admin Login below.";
-        errBox.style.display = "block";
-      }
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:18px; height:18px;"><span>Continue with Google (Gmail)</span>';
-      }
+    } else if (typeof auth !== "undefined" && auth) {
+      // Fallback to full-page redirect on mobile browsers if popup was blocked
+      var provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      await auth.signInWithRedirect(provider);
     }
   } catch (err) {
     if (errBox) {
-      errBox.innerText = err.message || "Sign-in failed. Please use Direct Mobile Login below.";
+      errBox.innerText = "Google Sign-In failed (" + (err.code || err.message) + "). Ensure 'aklearningpoint.github.io' is added in Firebase Authorized Domains.";
       errBox.style.display = "block";
     }
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:18px; height:18px;"><span>Continue with Google (Gmail)</span>';
+      btn.innerHTML = '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:20px; height:20px;"><span>Continue with Google (Gmail)</span>';
     }
   }
 }
@@ -366,7 +302,7 @@ async function handleUpdateMobileSyncSubmit(e) {
 
 function openSwitchStudentModal() {
   var activeProf = window.currentStudentProfile || {};
-  var email = (typeof AuthManager !== "undefined" && AuthManager.currentUser) ? AuthManager.currentUser.email : "Direct Login";
+  var email = (typeof AuthManager !== "undefined" && AuthManager.currentUser) ? AuthManager.currentUser.email : "";
   var siblings = (typeof AuthManager !== "undefined" && Array.isArray(AuthManager.siblingProfiles)) ? AuthManager.siblingProfiles : [];
 
   var listHtml = siblings.map(function(acc) {
@@ -383,7 +319,7 @@ function openSwitchStudentModal() {
     '<h3 style="margin:0; color:#0f172a; font-size:1.15rem;"><i class="fas fa-users" style="color:#0284c7;"></i> Sibling Accounts</h3>' +
     '<button class="close-btn" onclick="document.getElementById(\'switchStudentModal\').remove()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
     '</div>' +
-    '<div style="margin-top:12px;"><p style="color:#64748b; font-size:0.78rem; margin:0 0 10px 0;">Account: <strong>' + email + '</strong></p>' + listHtml +
+    '<div style="margin-top:12px;"><p style="color:#64748b; font-size:0.78rem; margin:0 0 10px 0;">Linked Gmail: <strong>' + email + '</strong></p>' + listHtml +
     '<div style="margin-top:14px; border-top:1px solid #e2e8f0; padding-top:12px; display:flex; gap:8px;">' +
       '<button onclick="document.getElementById(\'switchStudentModal\').remove(); renderAddSiblingProfileModal(false);" style="flex:1; background:#059669; color:white; border:none; padding:10px; border-radius:8px; font-weight:700; font-size:0.82rem; cursor:pointer;"><i class="fas fa-plus-circle"></i> + Add Sibling</button>' +
       '<button onclick="logoutCurrentStudent()" style="background:#fee2e2; color:#dc2626; border:none; padding:10px 14px; border-radius:8px; font-weight:700; font-size:0.82rem; cursor:pointer;"><i class="fas fa-sign-out-alt"></i> Sign Out</button>' +
@@ -406,10 +342,11 @@ async function switchToSiblingById(profileId) {
 }
 
 async function logoutCurrentStudent() {
-  if (typeof AuthManager !== "undefined") await AuthManager.signOut();
-  localStorage.removeItem("ak_student_profile");
-  window.currentStudentProfile = null;
-  var switchModal = document.getElementById("switchStudentModal");
-  if (switchModal) switchModal.remove();
-  if (typeof closeDynamicView === "function") closeDynamicView();
+  if (typeof handleAppSignOut === "function") {
+    await handleAppSignOut();
+  } else {
+    if (typeof AuthManager !== "undefined") await AuthManager.signOut();
+    localStorage.clear();
+    if (typeof closeDynamicView === "function") closeDynamicView();
+  }
 }
