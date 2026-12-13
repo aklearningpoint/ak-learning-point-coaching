@@ -1,6 +1,6 @@
 // =========================================================================
 // AK LEARNING POINT COACHING - FIREBASE FIRESTORE, AUTH & MIGRATION ENGINE
-// File: js/api.js (Complete Full-File Replaceable Code - Fast Mobile Auth)
+// File: js/api.js (Complete Full-File Replaceable Code - Network-Resilient Auth)
 // =========================================================================
 
 const firebaseConfig = {
@@ -16,7 +16,7 @@ const firebaseConfig = {
 // Authorized Master Admin Gmail
 const ADMIN_GMAIL_WHITELIST = ["ak415958@gmail.com"];
 
-// Legacy Google Apps Script URL (Only used for One-Time Zero-Loss Migration)
+// Legacy Google Apps Script URL
 const LEGACY_GAS_URL = "https://script.google.com/macros/s/AKfycbxgTvxwNwAPetNnU7Ccoa6oq2cP9k67l_yu3gewEVd8bR4dvTqsj1FRcGZgcaOKdG86/exec";
 
 // Initialize Firebase Safely
@@ -27,12 +27,10 @@ if (typeof firebase !== "undefined" && !firebase.apps.length) {
 const db = typeof firebase !== "undefined" ? firebase.firestore() : null;
 const auth = typeof firebase !== "undefined" ? firebase.auth() : null;
 
-// Set explicit browser local persistence so logged-in users stay signed in permanently
 if (auth && firebase.auth && firebase.auth.Auth) {
-  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function() {});
+  auth.setPersistence(firebase.auth.Auth.Auth.Persistence ? firebase.auth.Auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.LOCAL).catch(function() {});
 }
 
-// Helper: Never let a Firestore read hang the UI on mobile networks
 function fastFirestoreRead(promise, timeoutMs, fallbackVal) {
   return Promise.race([
     promise.catch(function(err) {
@@ -56,7 +54,6 @@ const AuthManager = {
   init(onStateChangedCallback) {
     if (!auth) return;
 
-    // Handle redirect login result if mobile browser used redirect fallback
     auth.getRedirectResult().catch(function(err) {
       console.warn("Redirect sign-in note:", err.message);
     });
@@ -96,9 +93,9 @@ const AuthManager = {
       }
       return result.user;
     } catch (popupErr) {
-      // Fallback to redirect on strict mobile browsers if popup is blocked
-      if (popupErr && (popupErr.code === "auth/popup-blocked" || popupErr.code === "auth/operation-not-supported-in-this-environment")) {
-        await auth.signInWithRedirect(provider);
+      // Handle network-request-failed or blocked popups gracefully
+      if (popupErr && (popupErr.code === "auth/popup-blocked" || popupErr.code === "auth/network-request-failed" || popupErr.code === "auth/operation-not-supported-in-this-environment")) {
+        console.warn("Popup auth interrupted (" + popupErr.code + "), switching to fallback login modal...");
         return null;
       }
       throw popupErr;
@@ -106,16 +103,18 @@ const AuthManager = {
   },
 
   async signOut() {
-    if (!auth) return;
+    if (auth) {
+      try { await auth.signOut(); } catch (e) {}
+    }
+    this.currentUser = null;
     localStorage.removeItem("ak_active_sibling_id");
     localStorage.removeItem("ak_cached_siblings");
-    await auth.signOut();
+    localStorage.removeItem("ak_student_profile");
   },
 
   async loadUserSiblings(uid, email) {
     if (!uid) return [];
 
-    // Load cached profiles first for instant response
     try {
       var cached = JSON.parse(localStorage.getItem("ak_cached_siblings_" + uid) || "[]");
       if (Array.isArray(cached) && cached.length > 0) {
@@ -145,10 +144,6 @@ const AuthManager = {
   },
 
   async addOrUpdateSiblingProfile(profileObj) {
-    if (!db || !this.currentUser) throw new Error("Please sign in with Google first.");
-    var uid = this.currentUser.uid;
-    var email = this.currentUser.email;
-
     var pId = profileObj.profileId || ("sib_" + Date.now());
     var cleanProfile = {
       profileId: pId,
@@ -156,6 +151,7 @@ const AuthManager = {
       mobile: String(profileObj.mobile || "").trim(),
       className: String(profileObj.className || "").trim(),
       board: String(profileObj.board || "BSEB").trim(),
+      email: String(profileObj.email || (this.currentUser ? this.currentUser.email : "")).trim(),
       updatedAt: new Date().toISOString()
     };
 
@@ -166,19 +162,24 @@ const AuthManager = {
       this.siblingProfiles.push(cleanProfile);
     }
 
-    try {
-      localStorage.setItem("ak_cached_siblings_" + uid, JSON.stringify(this.siblingProfiles));
-    } catch (e) {}
-
-    await db.collection("user_accounts").doc(uid).set({
-      uid: uid,
-      email: email,
-      profiles: this.siblingProfiles,
-      lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-
     this.activeProfile = cleanProfile;
     localStorage.setItem("ak_active_sibling_id", pId);
+    localStorage.setItem("ak_student_profile", JSON.stringify(cleanProfile));
+
+    if (db && this.currentUser) {
+      var uid = this.currentUser.uid;
+      var email = this.currentUser.email;
+      try {
+        localStorage.setItem("ak_cached_siblings_" + uid, JSON.stringify(this.siblingProfiles));
+        await db.collection("user_accounts").doc(uid).set({
+          uid: uid,
+          email: email,
+          profiles: this.siblingProfiles,
+          lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      } catch (e) {}
+    }
+
     return cleanProfile;
   },
 
@@ -202,7 +203,6 @@ const API = {
     try {
       if (!db) throw new Error("Firestore not initialized");
 
-      // 1. GET QUIZZES
       if (pureAction === "getQuizzes" || pureAction === "getAllQuizzes" || pureAction === "getLiveQuizzes") {
         var snap = await fastFirestoreRead(db.collection("quizzes").get(), 3500, null);
         if (!snap) return this.getLocalFallback(action, params);
@@ -238,7 +238,6 @@ const API = {
         return { status: "success", data: quizzes };
       }
 
-      // 2. GET STUDENT RESULTS
       if (pureAction === "getStudentResults") {
         var rSnap = await fastFirestoreRead(db.collection("attempts").get(), 3000, null);
         if (!rSnap) return { status: "success", data: [] };
@@ -254,7 +253,6 @@ const API = {
         return { status: "success", data: attempts };
       }
 
-      // 3. GET LEADERBOARD
       if (pureAction === "getLeaderboard") {
         var lSnap = await fastFirestoreRead(db.collection("attempts").get(), 3000, null);
         if (!lSnap) return { status: "success", data: [] };
@@ -270,7 +268,6 @@ const API = {
         return { status: "success", data: lAttempts };
       }
 
-      // 4. GET TUITION LEDGER
       if (pureAction === "getLedger" || pureAction === "getStudentsLedger") {
         var ledSnap = await fastFirestoreRead(db.collection("students_ledger").get(), 3000, null);
         if (!ledSnap) return this.getLocalFallback(action, params);
@@ -284,7 +281,6 @@ const API = {
         return { status: "success", data: ledger };
       }
 
-      // 5. GET NOTIFICATIONS
       if (pureAction === "getNotifications") {
         var nSnap = await fastFirestoreRead(db.collection("notifications").get(), 2500, null);
         if (!nSnap) return { status: "success", data: JSON.parse(localStorage.getItem("ak_notifications") || "[]") };
@@ -295,7 +291,6 @@ const API = {
         return { status: "success", data: notifs };
       }
 
-      // 6. GET MATERIALS
       if (pureAction === "getMaterials") {
         var mSnap = await fastFirestoreRead(db.collection("materials").get(), 3000, null);
         if (!mSnap) return { status: "success", data: JSON.parse(localStorage.getItem("ak_study_materials") || "[]") };
@@ -306,7 +301,6 @@ const API = {
         return { status: "success", data: materials };
       }
 
-      // 7. GET APP CONFIG
       if (pureAction === "getAppConfig") {
         var cfgDoc = await fastFirestoreRead(db.collection("settings").doc("app_config").get(), 2500, null);
         if (cfgDoc && cfgDoc.exists) {
