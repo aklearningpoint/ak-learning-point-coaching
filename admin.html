@@ -4,8 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Master Admin Console - AK Learning Point & Assent Public School</title>
+  <link rel="manifest" href="admin-manifest.json">
   <meta name="theme-color" content="#0f172a">
-  <link rel="stylesheet" href="style.css?v=4.2">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="style.css?v=4.3">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <style>
     body {
@@ -17,7 +19,7 @@
     .admin-topbar {
       background: #0f172a;
       color: #ffffff;
-      padding: 12px 16px;
+      padding: 12px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -25,6 +27,7 @@
       top: 0;
       z-index: 1000;
       box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      gap: 8px;
     }
     .admin-wrap {
       max-width: 960px;
@@ -86,17 +89,22 @@
   <!-- Top Header -->
   <div class="admin-topbar">
     <div style="display:flex; align-items:center; gap:10px;">
-      <div style="width:36px; height:36px; border-radius:10px; background:#2563eb; display:flex; align-items:center; justify-content:center; font-size:1.1rem;">
+      <div style="width:36px; height:36px; border-radius:10px; background:#2563eb; display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0;">
         <i class="fas fa-user-shield"></i>
       </div>
       <div>
-        <div style="font-weight:800; font-size:0.98rem;">Master Admin Console</div>
-        <small id="adminEmailDisplay" style="color:#fbbf24; font-size:0.72rem; font-weight:700;">Verifying Admin Gmail...</small>
+        <div style="font-weight:800; font-size:0.95rem;">Master Admin Console</div>
+        <small id="adminEmailDisplay" style="color:#fbbf24; font-size:0.7rem; font-weight:700;">Verifying Admin Gmail...</small>
       </div>
     </div>
-    <button onclick="adminSignOut()" style="background:#dc2626; color:white; border:none; padding:7px 12px; border-radius:8px; font-size:0.76rem; font-weight:700; cursor:pointer;">
-      <i class="fas fa-sign-out-alt"></i> Sign Out
-    </button>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <button id="btnInstallAdminApp" onclick="installMasterAdminApp()" style="display:none; background:#16a34a; color:white; border:none; padding:7px 11px; border-radius:8px; font-size:0.75rem; font-weight:800; cursor:pointer;">
+        <i class="fas fa-download"></i> Install App
+      </button>
+      <button onclick="adminSignOut()" style="background:#dc2626; color:white; border:none; padding:7px 11px; border-radius:8px; font-size:0.75rem; font-weight:700; cursor:pointer;">
+        <i class="fas fa-sign-out-alt"></i> Sign Out
+      </button>
+    </div>
   </div>
 
   <!-- Gate Screen (Shown until Admin Gmail signs in) -->
@@ -183,7 +191,7 @@
 
   </div>
 
-  <!-- Full-Screen Dynamic Container for Embedded Admin Modules -->
+  <!-- Full-Screen Dynamic Container -->
   <div id="dynamicView"></div>
 
   <!-- Universal Modal -->
@@ -206,20 +214,50 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
   <!-- Admin Scripts -->
-  <script src="js/api.js?v=4.2"></script>
-  <script src="js/student-auth.js?v=4.2"></script>
-  <script src="js/student-dashboard.js?v=4.2"></script>
-  <script src="js/student-weekend-vault.js?v=4.2"></script>
-  <script src="js/student-payments.js?v=4.2"></script>
-  <script src="js/tuition-ledger.js?v=4.2"></script>
-  <script src="js/admin-portal.js?v=4.2"></script>
-  <script src="js/quiz-parser.js?v=4.2"></script>
-  <script src="js/notification-engine.js?v=4.2"></script>
-  <script src="js/quiz-print-engine.js?v=4.2"></script>
-  <script src="js/study-material-publisher.js?v=4.2"></script>
-  <script src="js/teacher-portal.js?v=4.2"></script>
+  <script src="js/api.js?v=4.3"></script>
+  <script src="js/student-auth.js?v=4.3"></script>
+  <script src="js/student-dashboard.js?v=4.3"></script>
+  <script src="js/student-weekend-vault.js?v=4.3"></script>
+  <script src="js/student-payments.js?v=4.3"></script>
+  <script src="js/tuition-ledger.js?v=4.3"></script>
+  <script src="js/admin-portal.js?v=4.3"></script>
+  <script src="js/quiz-parser.js?v=4.3"></script>
+  <script src="js/notification-engine.js?v=4.3"></script>
+  <script src="js/quiz-print-engine.js?v=4.3"></script>
+  <script src="js/study-material-publisher.js?v=4.3"></script>
+  <script src="js/teacher-portal.js?v=4.3"></script>
 
   <script>
+    // Service Worker & Proper Standalone PWA Install Trigger
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function() {
+        navigator.serviceWorker.register("./sw.js").catch(function() {});
+      });
+    }
+
+    var adminInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", function(e) {
+      e.preventDefault();
+      adminInstallPrompt = e;
+      var btn = document.getElementById("btnInstallAdminApp");
+      if (btn) btn.style.display = "inline-flex";
+    });
+
+    window.addEventListener("appinstalled", function() {
+      adminInstallPrompt = null;
+      var btn = document.getElementById("btnInstallAdminApp");
+      if (btn) btn.style.display = "none";
+    });
+
+    function installMasterAdminApp() {
+      if (adminInstallPrompt) {
+        adminInstallPrompt.prompt();
+        adminInstallPrompt.userChoice.then(function() { adminInstallPrompt = null; });
+      } else {
+        alert("Tap Chrome menu (⋮) in the top-right corner and choose 'Install app' (ensure you are using Google Chrome).");
+      }
+    }
+
     var MASTER_ADMIN_EMAIL = "ak415958@gmail.com";
 
     if (typeof auth !== "undefined" && auth) {
