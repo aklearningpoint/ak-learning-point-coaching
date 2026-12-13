@@ -1,6 +1,6 @@
 // =========================================================================
-// AK LEARNING POINT COACHING - FIREBASE FIRESTORE, AUTH & MIGRATION ENGINE
-// File: js/api.js (Complete Full-File Replaceable Code - Network-Resilient Auth)
+// AK LEARNING POINT COACHING - FIREBASE FIRESTORE & AUTH ENGINE
+// File: js/api.js (Complete Full-File Replaceable Code)
 // =========================================================================
 
 const firebaseConfig = {
@@ -13,13 +13,8 @@ const firebaseConfig = {
   measurementId: "G-KTQ1C55LRM"
 };
 
-// Authorized Master Admin Gmail
 const ADMIN_GMAIL_WHITELIST = ["ak415958@gmail.com"];
 
-// Legacy Google Apps Script URL
-const LEGACY_GAS_URL = "https://script.google.com/macros/s/AKfycbxgTvxwNwAPetNnU7Ccoa6oq2cP9k67l_yu3gewEVd8bR4dvTqsj1FRcGZgcaOKdG86/exec";
-
-// Initialize Firebase Safely
 if (typeof firebase !== "undefined" && !firebase.apps.length) {
   firebase.initializeApp(firebaseConfig);
 }
@@ -27,8 +22,8 @@ if (typeof firebase !== "undefined" && !firebase.apps.length) {
 const db = typeof firebase !== "undefined" ? firebase.firestore() : null;
 const auth = typeof firebase !== "undefined" ? firebase.auth() : null;
 
-if (auth && firebase.auth && firebase.auth.Auth) {
-  auth.setPersistence(firebase.auth.Auth.Auth.Persistence ? firebase.auth.Auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.LOCAL).catch(function() {});
+if (auth && firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
+  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function() {});
 }
 
 function fastFirestoreRead(promise, timeoutMs, fallbackVal) {
@@ -46,7 +41,7 @@ function fastFirestoreRead(promise, timeoutMs, fallbackVal) {
 // =========================================================================
 // 1. GMAIL AUTHENTICATION & SIBLING PROFILE MANAGER
 // =========================================================================
-const AuthManager = {
+window.AuthManager = {
   currentUser: null,
   siblingProfiles: [],
   activeProfile: null,
@@ -59,17 +54,17 @@ const AuthManager = {
     });
 
     auth.onAuthStateChanged(async function(user) {
-      AuthManager.currentUser = user;
+      window.AuthManager.currentUser = user;
       if (user) {
         localStorage.setItem("ak_auth_email", user.email || "");
-        await AuthManager.loadUserSiblings(user.uid, user.email);
+        await window.AuthManager.loadUserSiblings(user.uid, user.email);
       } else {
-        AuthManager.siblingProfiles = [];
-        AuthManager.activeProfile = null;
+        window.AuthManager.siblingProfiles = [];
+        window.AuthManager.activeProfile = null;
         localStorage.removeItem("ak_auth_email");
       }
       if (typeof onStateChangedCallback === "function") {
-        onStateChangedCallback(user, AuthManager.activeProfile, AuthManager.siblingProfiles);
+        onStateChangedCallback(user, window.AuthManager.activeProfile, window.AuthManager.siblingProfiles);
       }
     });
   },
@@ -93,7 +88,6 @@ const AuthManager = {
       }
       return result.user;
     } catch (popupErr) {
-      // Handle network-request-failed or blocked popups gracefully
       if (popupErr && (popupErr.code === "auth/popup-blocked" || popupErr.code === "auth/network-request-failed" || popupErr.code === "auth/operation-not-supported-in-this-environment")) {
         console.warn("Popup auth interrupted (" + popupErr.code + "), switching to fallback login modal...");
         return null;
@@ -190,13 +184,50 @@ const AuthManager = {
       localStorage.setItem("ak_active_sibling_id", found.profileId);
     }
     return this.activeProfile;
+  },
+
+  async checkUserRole(user) {
+    var u = user || this.currentUser;
+    if (!u || !u.email) return "guest";
+
+    var email = u.email.toLowerCase().trim();
+    if (ADMIN_GMAIL_WHITELIST.indexOf(email) !== -1) {
+      return "admin";
+    }
+
+    if (db) {
+      var facDoc = await fastFirestoreRead(db.collection("approved_faculty").doc(email).get(), 2000, null);
+      if (facDoc && facDoc.exists && facDoc.data().status === "approved") {
+        return "faculty";
+      }
+    }
+    return "student";
+  },
+
+  async requestFacultyAccess(details) {
+    if (!db || !this.currentUser) throw new Error("Please sign in with Google first.");
+    var email = this.currentUser.email.toLowerCase().trim();
+
+    await db.collection("faculty_requests").doc(email).set({
+      uid: this.currentUser.uid,
+      email: email,
+      name: String(details.name || "").trim(),
+      mobile: String(details.mobile || "").trim(),
+      subject: String(details.subject || "").trim(),
+      status: "pending",
+      requestedAt: new Date().toISOString()
+    }, { merge: true });
+
+    return true;
   }
 };
 
+const AuthManager = window.AuthManager;
+
 // =========================================================================
-// 2. UNIFIED API ENGINE (DROP-IN REPLACEMENT FOR GOOGLE SHEETS API)
+// 2. UNIFIED FIRESTORE API ENGINE
 // =========================================================================
-const API = {
+window.API = {
   async get(action, params = {}) {
     var pureAction = typeof action === "string" ? action.split("&")[0] : "";
 
@@ -418,77 +449,41 @@ const API = {
         localStorage.setItem("ak_tuition_ledger", JSON.stringify(ledger));
       }
     } catch (e) {}
-  }
-};
+  },
 
-// =========================================================================
-// 3. ROLE-BASED ACCESS & FACULTY REQUEST ENGINE
-// =========================================================================
-AuthManager.checkUserRole = async function(user) {
-  var u = user || this.currentUser;
-  if (!u || !u.email) return "guest";
+  async getFacultyRequests() {
+    if (!db) return [];
+    var snap = await fastFirestoreRead(db.collection("faculty_requests").get(), 2500, null);
+    if (!snap) return [];
+    var list = [];
+    snap.forEach(function(doc) { list.push(doc.data()); });
+    return list;
+  },
 
-  var email = u.email.toLowerCase().trim();
-  if (ADMIN_GMAIL_WHITELIST.indexOf(email) !== -1) {
-    return "admin";
-  }
+  async updateFacultyPermission(email, name, subject, approve) {
+    if (!db || !email) return false;
+    var cleanEmail = email.toLowerCase().trim();
 
-  if (db) {
-    var facDoc = await fastFirestoreRead(db.collection("approved_faculty").doc(email).get(), 2000, null);
-    if (facDoc && facDoc.exists && facDoc.data().status === "approved") {
-      return "faculty";
+    if (approve) {
+      await db.collection("approved_faculty").doc(cleanEmail).set({
+        email: cleanEmail,
+        name: name || "",
+        subject: subject || "",
+        status: "approved",
+        approvedAt: new Date().toISOString()
+      }, { merge: true });
+
+      await db.collection("faculty_requests").doc(cleanEmail).set({
+        status: "approved"
+      }, { merge: true });
+    } else {
+      await db.collection("approved_faculty").doc(cleanEmail).delete();
+      await db.collection("faculty_requests").doc(cleanEmail).set({
+        status: "revoked"
+      }, { merge: true });
     }
+    return true;
   }
-  return "student";
 };
 
-AuthManager.requestFacultyAccess = async function(details) {
-  if (!db || !this.currentUser) throw new Error("Please sign in with Gmail first.");
-  var email = this.currentUser.email.toLowerCase().trim();
-
-  await db.collection("faculty_requests").doc(email).set({
-    uid: this.currentUser.uid,
-    email: email,
-    name: String(details.name || "").trim(),
-    mobile: String(details.mobile || "").trim(),
-    subject: String(details.subject || "").trim(),
-    status: "pending",
-    requestedAt: new Date().toISOString()
-  }, { merge: true });
-
-  return true;
-};
-
-API.getFacultyRequests = async function() {
-  if (!db) return [];
-  var snap = await fastFirestoreRead(db.collection("faculty_requests").get(), 2500, null);
-  if (!snap) return [];
-  var list = [];
-  snap.forEach(function(doc) { list.push(doc.data()); });
-  return list;
-};
-
-API.updateFacultyPermission = async function(email, name, subject, approve) {
-  if (!db || !email) return false;
-  var cleanEmail = email.toLowerCase().trim();
-
-  if (approve) {
-    await db.collection("approved_faculty").doc(cleanEmail).set({
-      email: cleanEmail,
-      name: name || "",
-      subject: subject || "",
-      status: "approved",
-      approvedAt: new Date().toISOString()
-    }, { merge: true });
-
-    await db.collection("faculty_requests").doc(cleanEmail).set({
-      status: "approved"
-    }, { merge: true });
-  } else {
-    await db.collection("approved_faculty").doc(cleanEmail).delete();
-    await db.collection("faculty_requests").doc(cleanEmail).set({
-      status: "revoked"
-    }, { merge: true });
-  }
-  return true;
-};
+const API = window.API;
