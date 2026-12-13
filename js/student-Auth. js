@@ -1,0 +1,395 @@
+// =========================================================================
+// PART 1: STUDENT AUTH, MOBILE SYNC & SIBLING PROFILES
+// File: js/student-auth.js
+// =========================================================================
+
+function getSafeAccountData(key) {
+  try {
+    var d = localStorage.getItem(key);
+    return d ? JSON.parse(d) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function setSafeAccountData(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch (e) {}
+}
+
+// Sync active student profile with live Tuition Ledger by Mobile Number
+async function enrichProfileWithLiveLedger(profile) {
+  if (!profile) return profile;
+  var cleanMob = String(profile.mobile || "").replace(/\D/g, "");
+  var cleanName = String(profile.name || "").toLowerCase().trim();
+  var matched = null;
+
+  try {
+    if (typeof API !== "undefined" && API.get) {
+      var ledgerRes = await API.get("getLedger&_t=" + Date.now());
+      if (ledgerRes && ledgerRes.status === "success" && Array.isArray(ledgerRes.data) && cleanMob.length >= 10) {
+        var sameMobList = ledgerRes.data.filter(function(s) {
+          var sheetMob = String(s.Mobile || s.mobile || "").replace(/\D/g, "");
+          return sheetMob.length >= 10 && (sheetMob.endsWith(cleanMob) || cleanMob.endsWith(sheetMob));
+        });
+
+        if (sameMobList.length === 1) {
+          matched = sameMobList[0];
+        } else if (sameMobList.length > 1) {
+          matched = sameMobList.find(function(s) {
+            return String(s.Name || s.name || "").toLowerCase().trim() === cleanName;
+          }) || sameMobList[0];
+        }
+      }
+    }
+
+    if (matched) {
+      profile.name = matched.Name || matched.name || profile.name;
+      profile.className = matched.Class || matched.className || profile.className;
+      profile.monthlyFee = Number(matched.Monthly_Fee || matched.monthlyFee || 0);
+      profile.dues = Number(matched.calculatedDues !== undefined ? matched.calculatedDues : (matched.Dues || matched.dues || 0));
+      profile.billingDate = matched.nextBillingDate || matched.currentCycleText || matched.Start_Date || profile.billingDate || "Active";
+      profile.category = matched.Category || matched.category || "Tuition Student";
+      profile.tuitionSynced = true;
+
+      var activeEmail = (typeof auth !== "undefined" && auth && auth.currentUser) ? auth.currentUser.email : (profile.email || "");
+      if (activeEmail && typeof db !== "undefined" && db && !window.isAdminStudentPreview) {
+        await db.collection("student_profiles").doc(activeEmail.toLowerCase().replace(/[^a-z0-9]/g, "_")).set({
+          name: profile.name,
+          mobile: cleanMob,
+          className: profile.className,
+          board: profile.board || "BSEB",
+          email: activeEmail.toLowerCase(),
+          category: profile.category,
+          updatedAt: Date.now()
+        }, { merge: true });
+      }
+    } else {
+      profile.category = profile.category || "Online Student";
+      profile.monthlyFee = profile.monthlyFee || 0;
+      profile.dues = profile.dues || 0;
+      profile.billingDate = profile.billingDate || "Active";
+      profile.tuitionSynced = false;
+    }
+
+    if (!window.isAdminStudentPreview) {
+      setSafeAccountData("ak_student_profile", profile);
+    }
+  } catch (e) {
+    console.warn("Ledger enrichment note:", e);
+  }
+  return profile;
+}
+
+// Entry Point: Persistent Gmail Check, Local Profile Check OR Admin Read-Only Preview
+async function openStudentAccountModal(previewProfileOverride) {
+  if (previewProfileOverride || window.isAdminStudentPreview) {
+    var targetProf = previewProfileOverride || window.previewStudentProfile || {
+      name: "Demo Student",
+      className: "Class 10",
+      board: "BSEB",
+      mobile: "9999999999",
+      email: "demo@aklearningpoint.com"
+    };
+    var enrichedPreview = await enrichProfileWithLiveLedger(Object.assign({}, targetProf));
+    renderStudentAccountDashboard(enrichedPreview);
+    return;
+  }
+
+  var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+  if (!user && typeof AuthManager !== "undefined" && AuthManager.currentUser) {
+    user = AuthManager.currentUser;
+  }
+
+  if (user && typeof AuthManager !== "undefined") {
+    AuthManager.currentUser = user;
+    await AuthManager.loadUserSiblings(user.uid, user.email);
+
+    if (AuthManager.activeProfile) {
+      var enriched = await enrichProfileWithLiveLedger(Object.assign({}, AuthManager.activeProfile));
+      renderStudentAccountDashboard(enriched);
+      return;
+    } else {
+      renderAddSiblingProfileModal(true);
+      return;
+    }
+  }
+
+  // Check if Direct Mobile Profile is saved locally
+  var localProf = getSafeAccountData("ak_student_profile");
+  if (localProf && localProf.mobile) {
+    var enrichedLocal = await enrichProfileWithLiveLedger(Object.assign({}, localProf));
+    renderStudentAccountDashboard(enrichedLocal);
+    return;
+  }
+
+  renderGoogleLoginModal();
+}
+
+// Login Modal (Google Sign-In + Direct Mobile Login Fallback)
+function renderGoogleLoginModal() {
+  var dv = document.getElementById("dynamicView");
+  if (!dv) return;
+
+  var html = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15, 23, 42, 0.78); backdrop-filter:blur(4px); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">' +
+    '<div style="background:white; max-width:410px; width:100%; border-radius:24px; padding:24px 20px; box-shadow:0 15px 35px rgba(0,0,0,0.25); text-align:center; max-height:92vh; overflow-y:auto;">' +
+    '<div style="width:58px; height:58px; border-radius:50%; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; margin:0 auto 12px auto; font-size:1.7rem;">' +
+    '<i class="fas fa-user-graduate"></i>' +
+    '</div>' +
+    '<h3 style="color:#0f172a; margin:0 0 6px 0; font-size:1.25rem; font-weight:800;">Portal Sign In</h3>' +
+    '<p style="color:#64748b; font-size:0.82rem; margin:0 0 16px 0; line-height:1.4;">Sign in with Google or enter your registered mobile number to open your dashboard.</p>' +
+
+    '<button id="btnGoogleStudentLogin" onclick="handleStudentGoogleSignIn()" style="width:100%; background:#ffffff; color:#1e293b; border:1.5px solid #cbd5e1; padding:11px 14px; border-radius:12px; font-weight:800; font-size:0.9rem; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; box-shadow:0 3px 10px rgba(0,0,0,0.06);">' +
+    '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:18px; height:18px;">' +
+    '<span>Continue with Google (Gmail)</span>' +
+    '</button>' +
+
+    '<div style="margin:14px 0; display:flex; align-items:center; gap:8px; color:#94a3b8; font-size:0.75rem; font-weight:700;">' +
+      '<div style="flex:1; height:1px; background:#e2e8f0;"></div><span>OR DIRECT MOBILE LOGIN</span><div style="flex:1; height:1px; background:#e2e8f0;"></div>' +
+    '</div>' +
+
+    '<form onsubmit="handleDirectMobileDashboardLogin(event)" style="display:flex; flex-direction:column; gap:8px; text-align:left;">' +
+      '<input type="text" id="directLoginName" required placeholder="Student Full Name" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; font-size:0.88rem;">' +
+      '<div style="display:grid; grid-template-columns:1.2fr 0.8fr; gap:8px;">' +
+        '<input type="tel" id="directLoginMobile" required pattern="[0-9]{10}" placeholder="10-Digit Mobile" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; font-size:0.88rem;">' +
+        '<select id="directLoginClass" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; font-size:0.85rem;">' +
+          '<option>Class 6</option><option>Class 7</option><option>Class 8</option><option>Class 9</option><option selected>Class 10</option><option>Class 11</option><option>Class 12</option>' +
+        '</select>' +
+      '</div>' +
+      '<button type="submit" style="background:#1e40af; color:white; border:none; padding:11px; border-radius:10px; font-weight:800; font-size:0.88rem; cursor:pointer; margin-top:2px;">Open Student Dashboard</button>' +
+    '</form>' +
+
+    '<div id="googleLoginErr" style="display:none; color:#dc2626; font-size:0.78rem; margin-top:10px; font-weight:600;"></div>' +
+
+    '<div style="margin-top:14px; padding-top:10px; border-top:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center;">' +
+      '<button onclick="openAdminPortal()" style="background:none; border:none; color:#6d28d9; font-size:0.78rem; font-weight:700; cursor:pointer;"><i class="fas fa-user-shield"></i> Admin Login</button>' +
+      '<button onclick="closeDynamicView()" style="background:none; border:none; color:#64748b; font-size:0.82rem; font-weight:600; cursor:pointer;"><i class="fas fa-times"></i> Cancel</button>' +
+    '</div>' +
+    '</div></div>';
+
+  dv.innerHTML = html;
+}
+
+async function handleDirectMobileDashboardLogin(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  var prof = {
+    profileId: "mob_" + document.getElementById("directLoginMobile").value.trim(),
+    name: document.getElementById("directLoginName").value.trim(),
+    mobile: document.getElementById("directLoginMobile").value.trim(),
+    className: document.getElementById("directLoginClass").value,
+    board: "BSEB"
+  };
+  setSafeAccountData("ak_student_profile", prof);
+  var enriched = await enrichProfileWithLiveLedger(prof);
+  renderStudentAccountDashboard(enriched);
+}
+
+async function handleStudentGoogleSignIn() {
+  var btn = document.getElementById("btnGoogleStudentLogin");
+  var errBox = document.getElementById("googleLoginErr");
+  if (errBox) errBox.style.display = "none";
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Signing in...';
+  }
+
+  try {
+    var user = await AuthManager.signInWithGoogle();
+    if (user) {
+      if (typeof AuthManager.checkUserRole === "function") {
+        var role = await AuthManager.checkUserRole(user);
+        if (role === "admin" && typeof renderAdminDashboard === "function") {
+          renderAdminDashboard();
+          return;
+        }
+        if (role === "faculty" && typeof renderTeacherDashboard === "function") {
+          renderTeacherDashboard();
+          return;
+        }
+      }
+
+      if (AuthManager.activeProfile) {
+        var enriched = await enrichProfileWithLiveLedger(Object.assign({}, AuthManager.activeProfile));
+        renderStudentAccountDashboard(enriched);
+      } else {
+        renderAddSiblingProfileModal(true);
+      }
+    } else {
+      if (errBox) {
+        errBox.innerText = "Google popup was blocked or network failed. Please use Direct Mobile Login below.";
+        errBox.style.display = "block";
+      }
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:18px; height:18px;"><span>Continue with Google (Gmail)</span>';
+      }
+    }
+  } catch (err) {
+    if (errBox) {
+      errBox.innerText = err.message || "Sign-in failed. Please use Direct Mobile Login below.";
+      errBox.style.display = "block";
+    }
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="G" style="width:18px; height:18px;"><span>Continue with Google (Gmail)</span>';
+    }
+  }
+}
+
+// Add / Complete Student or Sibling Profile
+function renderAddSiblingProfileModal(isFirstProfile) {
+  var dv = document.getElementById("dynamicView");
+  if (!dv) return;
+  var email = (AuthManager.currentUser && AuthManager.currentUser.email) ? AuthManager.currentUser.email : "";
+
+  var html = '<div style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(15, 23, 42, 0.78); backdrop-filter:blur(4px); z-index:10002; display:flex; align-items:center; justify-content:center; padding:16px; box-sizing:border-box;">' +
+    '<div style="background:white; max-width:440px; width:100%; border-radius:24px; padding:24px; box-shadow:0 15px 35px rgba(0,0,0,0.22); text-align:center; max-height:92vh; overflow-y:auto;">' +
+    '<div style="width:56px; height:56px; border-radius:50%; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center; margin:0 auto 8px auto; font-size:1.5rem;"><i class="fas fa-user-check"></i></div>' +
+    '<h3 style="color:#0f172a; margin:0 0 4px 0; font-size:1.22rem; font-weight:800;">' + (isFirstProfile ? "Complete Student Profile" : "Add Sibling Profile") + '</h3>' +
+    '<p style="color:#64748b; font-size:0.78rem; margin:0 0 14px 0;">Linked Gmail: <strong>' + email + '</strong></p>' +
+    '<form onsubmit="handleSaveSiblingProfileSubmit(event)" style="display:flex; flex-direction:column; gap:10px; text-align:left;">' +
+    '<div><label style="font-size:0.8rem; font-weight:700; color:#334155;">Full Name</label><input type="text" id="sibName" required placeholder="Enter student full name" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;"></div>' +
+    '<div><label style="font-size:0.8rem; font-weight:700; color:#334155;">Mobile / WhatsApp Number (Auto-Syncs Tuition Fees)</label><input type="tel" id="sibMobile" required pattern="[0-9]{10}" placeholder="10-digit mobile number" style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;"></div>' +
+    '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
+      '<div><label style="font-size:0.8rem; font-weight:700; color:#334155;">Class</label><select id="sibClass" required style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;"><option>Play</option><option>Nur</option><option>LKG</option><option>UKG</option><option>Class 1</option><option>Class 2</option><option>Class 3</option><option>Class 4</option><option>Class 5</option><option>Class 6</option><option>Class 7</option><option>Class 8</option><option selected>Class 9</option><option>Class 10</option><option>Class 11</option><option>Class 12</option></select></div>' +
+      '<div><label style="font-size:0.8rem; font-weight:700; color:#334155;">Board</label><select id="sibBoard" required style="width:100%; padding:10px; border-radius:10px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:3px;"><option value="BSEB" selected>BSEB (Bihar)</option><option value="CBSE">CBSE</option></select></div>' +
+    '</div>' +
+    '<button type="submit" id="btnSaveSibling" style="margin-top:8px; background:#059669; color:white; border:none; padding:12px; border-radius:12px; font-weight:800; font-size:0.95rem; cursor:pointer;">Continue to Student Dashboard</button>' +
+    '</form>' +
+    (isFirstProfile ?
+      '<div style="margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0;">' +
+      '<button onclick="openFacultyRequestModal()" style="width:100%; background:#f5f3ff; color:#6d28d9; border:1px solid #ddd6fe; padding:10px; border-radius:10px; font-weight:700; font-size:0.82rem; cursor:pointer;"><i class="fas fa-chalkboard-teacher"></i> Are you a Teacher? Apply for Faculty Access</button>' +
+      '<button onclick="logoutCurrentStudent()" style="margin-top:10px; background:transparent; border:none; color:#dc2626; font-size:0.8rem; font-weight:700; cursor:pointer;"><i class="fas fa-sign-out-alt"></i> Sign Out / Switch Gmail</button>' +
+      '</div>'
+      : '<button onclick="openStudentAccountModal()" style="margin-top:12px; background:transparent; border:none; color:#64748b; font-size:0.82rem; cursor:pointer;"><i class="fas fa-arrow-left"></i> Back to Dashboard</button>') +
+    '</div></div>';
+
+  dv.innerHTML = html;
+}
+
+async function handleSaveSiblingProfileSubmit(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (AuthManager.siblingProfiles.length >= 5) {
+    alert("You can link up to 5 sibling profiles under a single Gmail account.");
+    return;
+  }
+  var btn = document.getElementById("btnSaveSibling");
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving & Syncing...'; }
+
+  try {
+    var savedProf = await AuthManager.addOrUpdateSiblingProfile({
+      name: document.getElementById("sibName").value.trim(),
+      mobile: document.getElementById("sibMobile").value.trim(),
+      className: document.getElementById("sibClass").value,
+      board: document.getElementById("sibBoard").value
+    });
+    var enriched = await enrichProfileWithLiveLedger(Object.assign({}, savedProf));
+    renderStudentAccountDashboard(enriched);
+  } catch (err) {
+    alert("Error saving profile: " + err.message);
+    if (btn) { btn.disabled = false; btn.innerHTML = "Continue to Student Dashboard"; }
+  }
+}
+
+// Mobile Number Update & Tuition Sync Modal
+function openUpdateMobileSyncModal() {
+  if (window.isAdminStudentPreview) {
+    alert("Read-Only Preview Mode: Profile changes are disabled.");
+    return;
+  }
+  var prof = window.currentStudentProfile || {};
+  var existing = document.getElementById("mobileSyncModal");
+  if (existing) existing.remove();
+
+  var html = '<div class="modal-overlay" style="display:flex; z-index:10006;" id="mobileSyncModal">' +
+    '<div class="modal-card" style="max-width:410px; width:92%; padding:22px; text-align:left;">' +
+    '<div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:10px; margin-bottom:12px;">' +
+    '<h3 style="margin:0; color:#0f172a; font-size:1.1rem;"><i class="fas fa-mobile-alt" style="color:#0284c7;"></i> Update Mobile & Sync Fees</h3>' +
+    '<button class="close-btn" onclick="document.getElementById(\'mobileSyncModal\').remove()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
+    '</div>' +
+    '<p style="font-size:0.8rem; color:#64748b; margin:0 0 12px 0;">Enter your registered 10-digit mobile number. If you are enrolled in offline tuition classes, your fee records will sync automatically.</p>' +
+    '<form onsubmit="handleUpdateMobileSyncSubmit(event)" style="display:flex; flex-direction:column; gap:10px;">' +
+    '<div><label style="font-size:0.8rem; font-weight:700; color:#334155;">10-Digit Mobile / WhatsApp Number</label><input type="tel" id="updSyncMobileInput" required pattern="[0-9]{10}" value="' + (prof.mobile || "") + '" placeholder="Enter 10-digit number" style="width:100%; padding:10px; border-radius:8px; border:1.5px solid #cbd5e1; box-sizing:border-box; margin-top:4px; font-size:0.95rem;"></div>' +
+    '<button type="submit" id="btnConfirmMobileSync" style="background:#0284c7; color:white; border:none; padding:11px; border-radius:10px; font-weight:800; font-size:0.9rem; cursor:pointer;"><i class="fas fa-sync-alt"></i> Save & Sync Tuition Record</button>' +
+    '</form>' +
+    '</div></div>';
+
+  var div = document.createElement("div");
+  div.innerHTML = html;
+  document.body.appendChild(div.firstElementChild);
+}
+
+async function handleUpdateMobileSyncSubmit(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  var newMob = document.getElementById("updSyncMobileInput").value.trim();
+  var btn = document.getElementById("btnConfirmMobileSync");
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Syncing...'; }
+
+  try {
+    var prof = Object.assign({}, window.currentStudentProfile || {});
+    prof.mobile = newMob;
+    if (typeof AuthManager !== "undefined" && AuthManager.currentUser && prof.profileId) {
+      await AuthManager.addOrUpdateSiblingProfile(prof);
+    }
+    var enriched = await enrichProfileWithLiveLedger(prof);
+    var modal = document.getElementById("mobileSyncModal");
+    if (modal) modal.remove();
+
+    renderStudentAccountDashboard(enriched);
+    alert(enriched.tuitionSynced ? "Mobile number updated! Tuition fee record synced successfully." : "Mobile number updated!");
+  } catch (err) {
+    alert("Failed to update mobile number: " + err.message);
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-sync-alt"></i> Save & Sync Tuition Record'; }
+  }
+}
+
+function openSwitchStudentModal() {
+  var activeProf = window.currentStudentProfile || {};
+  var email = (typeof AuthManager !== "undefined" && AuthManager.currentUser) ? AuthManager.currentUser.email : "Direct Login";
+  var siblings = (typeof AuthManager !== "undefined" && Array.isArray(AuthManager.siblingProfiles)) ? AuthManager.siblingProfiles : [];
+
+  var listHtml = siblings.map(function(acc) {
+    var isCurrent = (acc.profileId === activeProf.profileId);
+    return '<div onclick="switchToSiblingById(\'' + acc.profileId + '\')" style="background:' + (isCurrent ? "#ecfdf5" : "#f8fafc") + '; border:1.5px solid ' + (isCurrent ? "#10b981" : "#cbd5e1") + '; border-radius:10px; padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; text-align:left;">' +
+      '<div><strong style="color:#0f172a; font-size:0.92rem;">' + acc.name + '</strong> ' + (isCurrent ? '<span style="background:#10b981; color:white; font-size:0.65rem; padding:1px 6px; border-radius:4px; font-weight:800;">ACTIVE</span>' : '') + '<br><small style="color:#64748b;">' + acc.className + ' (' + (acc.board || "BSEB") + ') • 📱 ' + acc.mobile + '</small></div>' +
+      '<i class="fas fa-check-circle" style="color:' + (isCurrent ? "#10b981" : "#cbd5e1") + ';"></i>' +
+      '</div>';
+  }).join("");
+
+  var html = '<div class="modal-overlay" style="display:flex; z-index:10001;" id="switchStudentModal">' +
+    '<div class="modal-card" style="max-width:440px; width:92%; max-height:85vh; overflow-y:auto; padding:20px;">' +
+    '<div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding-bottom:8px;">' +
+    '<h3 style="margin:0; color:#0f172a; font-size:1.15rem;"><i class="fas fa-users" style="color:#0284c7;"></i> Sibling Accounts</h3>' +
+    '<button class="close-btn" onclick="document.getElementById(\'switchStudentModal\').remove()" style="background:none; border:none; font-size:1.2rem; cursor:pointer;"><i class="fas fa-times"></i></button>' +
+    '</div>' +
+    '<div style="margin-top:12px;"><p style="color:#64748b; font-size:0.78rem; margin:0 0 10px 0;">Account: <strong>' + email + '</strong></p>' + listHtml +
+    '<div style="margin-top:14px; border-top:1px solid #e2e8f0; padding-top:12px; display:flex; gap:8px;">' +
+      '<button onclick="document.getElementById(\'switchStudentModal\').remove(); renderAddSiblingProfileModal(false);" style="flex:1; background:#059669; color:white; border:none; padding:10px; border-radius:8px; font-weight:700; font-size:0.82rem; cursor:pointer;"><i class="fas fa-plus-circle"></i> + Add Sibling</button>' +
+      '<button onclick="logoutCurrentStudent()" style="background:#fee2e2; color:#dc2626; border:none; padding:10px 14px; border-radius:8px; font-weight:700; font-size:0.82rem; cursor:pointer;"><i class="fas fa-sign-out-alt"></i> Sign Out</button>' +
+    '</div></div></div></div>';
+
+  var div = document.createElement("div");
+  div.innerHTML = html;
+  document.body.appendChild(div.firstElementChild);
+}
+
+async function switchToSiblingById(profileId) {
+  if (typeof AuthManager === "undefined") return;
+  var selected = AuthManager.switchSibling(profileId);
+  if (selected) {
+    var modal = document.getElementById("switchStudentModal");
+    if (modal) modal.remove();
+    var enriched = await enrichProfileWithLiveLedger(Object.assign({}, selected));
+    renderStudentAccountDashboard(enriched);
+  }
+}
+
+async function logoutCurrentStudent() {
+  if (typeof AuthManager !== "undefined") await AuthManager.signOut();
+  localStorage.removeItem("ak_student_profile");
+  window.currentStudentProfile = null;
+  var switchModal = document.getElementById("switchStudentModal");
+  if (switchModal) switchModal.remove();
+  if (typeof closeDynamicView === "function") closeDynamicView();
+}
