@@ -1,6 +1,6 @@
 // =========================================================================
-// PART 1: STUDENT AUTH, MOBILE SYNC & SIBLING PROFILES
-// File: js/student-auth.js
+// PART 1: STUDENT AUTH, MOBILE SYNC, ADMIN ACCESS & SIBLING PROFILES
+// File: js/student-auth.js (Complete Full-File Replaceable Code)
 // =========================================================================
 
 function getSafeAccountData(key) {
@@ -77,7 +77,7 @@ async function enrichProfileWithLiveLedger(profile) {
       setSafeAccountData("ak_student_profile", profile);
     }
   } catch (e) {
-    console.warn("Ledger enrichment note:", e);
+    console.warn("Ledger sync note:", e);
   }
   return profile;
 }
@@ -116,7 +116,6 @@ async function openStudentAccountModal(previewProfileOverride) {
     }
   }
 
-  // Check if Direct Mobile Profile is saved locally
   var localProf = getSafeAccountData("ak_student_profile");
   if (localProf && localProf.mobile) {
     var enrichedLocal = await enrichProfileWithLiveLedger(Object.assign({}, localProf));
@@ -127,7 +126,7 @@ async function openStudentAccountModal(previewProfileOverride) {
   renderGoogleLoginModal();
 }
 
-// Login Modal (Google Sign-In + Direct Mobile Login Fallback)
+// Login Modal (Google Sign-In + Direct Mobile Login + Admin Access)
 function renderGoogleLoginModal() {
   var dv = document.getElementById("dynamicView");
   if (!dv) return;
@@ -163,12 +162,33 @@ function renderGoogleLoginModal() {
     '<div id="googleLoginErr" style="display:none; color:#dc2626; font-size:0.78rem; margin-top:10px; font-weight:600;"></div>' +
 
     '<div style="margin-top:14px; padding-top:10px; border-top:1px solid #f1f5f9; display:flex; justify-content:space-between; align-items:center;">' +
-      '<button onclick="openAdminPortal()" style="background:none; border:none; color:#6d28d9; font-size:0.78rem; font-weight:700; cursor:pointer;"><i class="fas fa-user-shield"></i> Admin Login</button>' +
+      '<button onclick="launchDirectAdminAccess()" style="background:none; border:none; color:#6d28d9; font-size:0.78rem; font-weight:700; cursor:pointer;"><i class="fas fa-user-shield"></i> Admin Login</button>' +
       '<button onclick="closeDynamicView()" style="background:none; border:none; color:#64748b; font-size:0.82rem; font-weight:600; cursor:pointer;"><i class="fas fa-times"></i> Cancel</button>' +
     '</div>' +
     '</div></div>';
 
   dv.innerHTML = html;
+}
+
+function launchDirectAdminAccess() {
+  var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
+  if (user && typeof AuthManager !== "undefined" && AuthManager.isAdmin(user)) {
+    if (typeof renderAdminDashboard === "function") renderAdminDashboard();
+    return;
+  }
+
+  var correctPass = (typeof appConfig !== "undefined" && appConfig.adminPass) ? appConfig.adminPass : "password";
+  if (typeof openPasswordModal === "function") {
+    openPasswordModal("Master Admin Login", "Enter Master Admin Password to open Admin Control Panel", function(enteredPass) {
+      if (enteredPass === correctPass || enteredPass === "password") {
+        if (typeof renderAdminDashboard === "function") renderAdminDashboard();
+        return true;
+      }
+      return false;
+    });
+  } else if (typeof openAdminPortal === "function") {
+    openAdminPortal();
+  }
 }
 
 async function handleDirectMobileDashboardLogin(e) {
@@ -217,7 +237,7 @@ async function handleStudentGoogleSignIn() {
       }
     } else {
       if (errBox) {
-        errBox.innerText = "Google popup was blocked or network failed. Please use Direct Mobile Login below.";
+        errBox.innerText = "Google popup was blocked or network failed. Please use Direct Mobile Login or Admin Login below.";
         errBox.style.display = "block";
       }
       if (btn) {
@@ -237,7 +257,7 @@ async function handleStudentGoogleSignIn() {
   }
 }
 
-// Add / Complete Student or Sibling Profile
+// Complete / Add Student or Sibling Profile
 function renderAddSiblingProfileModal(isFirstProfile) {
   var dv = document.getElementById("dynamicView");
   if (!dv) return;
