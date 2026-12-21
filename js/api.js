@@ -12,15 +12,18 @@ const firebaseConfig = {
   appId: "1:311904669026:web:d0260394f7a3891eb2303b",
   measurementId: "G-KTQ1C55LRM"
 };
+window.firebaseConfig = firebaseConfig;
 
 const ADMIN_GMAIL_WHITELIST = ["ak415958@gmail.com"];
 
-if (typeof firebase !== "undefined" && !firebase.apps.length) {
+if (typeof firebase !== "undefined" && (!firebase.apps || !firebase.apps.length)) {
   firebase.initializeApp(firebaseConfig);
 }
 
 const db = typeof firebase !== "undefined" ? firebase.firestore() : null;
 const auth = typeof firebase !== "undefined" ? firebase.auth() : null;
+window.db = db;
+window.auth = auth;
 
 if (auth && firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
   auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function() {});
@@ -76,12 +79,16 @@ window.AuthManager = {
   },
 
   async signInWithGoogle() {
-    if (!auth) throw new Error("Firebase Auth SDK not loaded.");
+    if (typeof firebase !== "undefined" && (!firebase.apps || !firebase.apps.length)) {
+      firebase.initializeApp(window.firebaseConfig);
+    }
+    var fbAuth = auth || (typeof firebase !== "undefined" ? firebase.auth() : null);
+    if (!fbAuth) throw new Error("Firebase Auth SDK not loaded.");
     var provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
 
     try {
-      var result = await auth.signInWithPopup(provider);
+      var result = await fbAuth.signInWithPopup(provider);
       if (result && result.user) {
         this.currentUser = result.user;
         await this.loadUserSiblings(result.user.uid, result.user.email);
