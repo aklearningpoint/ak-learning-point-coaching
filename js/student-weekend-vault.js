@@ -1,7 +1,29 @@
 // =========================================================================
 // PART 3: WEEKEND PAID LIVE CLASS & PASSWORD-LOCKED VIDEO VAULT
-// File: js/student-weekend-vault.js (Pure English UI)
+// File: js/student-weekend-vault.js (Pure English UI - Bug Fixed)
 // =========================================================================
+
+function getSafeVaultProfile() {
+  try {
+    if (typeof getSafeAccountData === "function") {
+      return getSafeAccountData("ak_student_profile") || {};
+    }
+    var raw = localStorage.getItem("ak_student_profile");
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function triggerVaultSignIn() {
+  if (typeof openBuiltInGmailSignInModal === "function") {
+    openBuiltInGmailSignInModal();
+  } else if (typeof renderGoogleLoginModal === "function") {
+    renderGoogleLoginModal();
+  } else {
+    alert("Please sign in with Google (Gmail) first.");
+  }
+}
 
 function extractYouTubeIdForStudent(url) {
   if (!url) return "";
@@ -36,13 +58,13 @@ function compressStudentChapterImage(file) {
 
 function renderWeekendClassRequestModal() {
   var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-  var prof = window.previewStudentProfile || window.currentStudentProfile || getSafeAccountData("ak_student_profile") || {};
+  var prof = window.previewStudentProfile || window.currentStudentProfile || getSafeVaultProfile();
   var studentIdentifier = window.isAdminStudentPreview
     ? (prof.email || "demo@aklearningpoint.com")
     : (user ? user.email : (prof.mobile ? prof.mobile + "@mobile.aklp" : ""));
 
   if (!studentIdentifier && !window.isAdminStudentPreview) {
-    renderGoogleLoginModal();
+    triggerVaultSignIn();
     return;
   }
 
@@ -104,12 +126,17 @@ async function handleWeekendClassRequestSubmit(e) {
   }
 
   var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-  var prof = window.currentStudentProfile || getSafeAccountData("ak_student_profile") || {};
+  var prof = window.currentStudentProfile || getSafeVaultProfile();
   var studentEmail = user ? user.email.toLowerCase() : (prof.mobile ? prof.mobile + "@mobile.aklp" : "");
 
   var fileInput = document.getElementById("wkReqPhotoFile");
   if (!fileInput || !fileInput.files || !fileInput.files[0]) {
     alert("Please select a chapter photo to upload.");
+    return;
+  }
+
+  if (typeof db === "undefined" || !db) {
+    alert("Cloud database is not connected yet. Please wait a moment and try again.");
     return;
   }
 
@@ -133,9 +160,7 @@ async function handleWeekendClassRequestSubmit(e) {
       createdAt: Date.now()
     };
 
-    if (typeof db !== "undefined" && db) {
-      await db.collection("weekend_class_requests").doc(reqId).set(payload);
-    }
+    await db.collection("weekend_class_requests").doc(reqId).set(payload);
 
     var modal = document.getElementById("weekendReqModal");
     if (modal) modal.remove();
@@ -149,13 +174,13 @@ async function handleWeekendClassRequestSubmit(e) {
 
 async function renderMyLockedClassesModal() {
   var user = (typeof auth !== "undefined" && auth) ? auth.currentUser : null;
-  var prof = window.previewStudentProfile || window.currentStudentProfile || getSafeAccountData("ak_student_profile") || {};
+  var prof = window.previewStudentProfile || window.currentStudentProfile || getSafeVaultProfile();
   var targetEmail = window.isAdminStudentPreview
     ? String(prof.email || "").toLowerCase().trim()
     : (user ? String(user.email || "").toLowerCase().trim() : (prof.mobile ? prof.mobile + "@mobile.aklp" : ""));
 
   if (!targetEmail && !window.isAdminStudentPreview) {
-    renderGoogleLoginModal();
+    triggerVaultSignIn();
     return;
   }
 
