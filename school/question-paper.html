@@ -679,14 +679,25 @@
         localStorage.setItem("aps_saved_question_papers", JSON.stringify(localList));
       } catch (e) {}
 
+      var cloudSaved = false;
+      var cloudErrMsg = "";
+
       if (window.SchoolDB && SchoolDB.getFirestore && SchoolDB.getFirestore()) {
         try {
           await SchoolDB.getFirestore().collection("school_question_papers").doc(docId).set(paperObj, { merge: true });
-        } catch (err) {}
+          cloudSaved = true;
+        } catch (err) {
+          cloudErrMsg = err.message || String(err);
+        }
+      } else {
+        cloudErrMsg = "Firebase Firestore connected nahi hai.";
       }
 
-      alert("✅ Saved to Folder: Session " + session + " → " + term + " → " + cls + " (" + subj + ")!\nAap Teacher Panel ke 'Question Papers' tab me saare folders dekh sakte hain.");
-    }
+      if (cloudSaved) {
+        alert("✅ Cloud + Local dono me save ho gaya: " + session + " → " + term + " → " + cls + " (" + subj + ")");
+      } else {
+        alert("⚠️ Sirf laptop/local me save hua! Phone par nahi dikhega.\nCloud Error: " + cloudErrMsg);
+      }
 
     async function loadPaperFromUrlParam() {
       var params = new URLSearchParams(window.location.search);
